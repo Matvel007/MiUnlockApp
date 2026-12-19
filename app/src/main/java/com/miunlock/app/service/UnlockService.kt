@@ -255,8 +255,7 @@ class UnlockService : Service() {
         retryLater: Boolean = false,
     ) {
         _snapshot.value = ServiceSnapshot(phase, message, target, serverTime, Instant.now(), attempt, retryLater)
-        val logMessage = if (phase == RunPhase.ERROR) "ошибка выполнения" else message
-        DebugLog.add("Сервис: ${phase.name} - $logMessage")
+        DebugLog.add("Сервис: ${phase.name} - $message")
         updateForeground(message)
     }
 

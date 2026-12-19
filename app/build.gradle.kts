@@ -7,7 +7,7 @@ plugins {
 
 import java.util.Properties
 
-val appVersionName = "1.4"
+val appVersionName = "1.4.1"
 
 val releaseProperties = Properties()
 val releasePropertiesFile = rootProject.file("key/release.properties")
@@ -29,7 +29,7 @@ android {
         applicationId = "com.miunlock.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 70
+        versionCode = 71
         versionName = appVersionName
         vectorDrawables { useSupportLibrary = true }
         // Основная сборка — только ARM. Для отладки на эмуляторе ABI можно
