@@ -20,7 +20,6 @@
 <div align="center">
   <img src="Screenshots/Меню%20выбора%20режима.png" width="160" alt="Меню выбора режима">
   <img src="Screenshots/Разблокировка%20загрузчика.png" width="160" alt="Разблокировка загрузчика">
-  <img src="Screenshots/Настройки%20разблокировки.png" width="160" alt="Настройки разблокировки">
   <img src="Screenshots/Главное%20меню.jpg" width="160" alt="Подача заявки">
   <img src="Screenshots/Настройки.jpg" width="160" alt="Настройки">
 </div>

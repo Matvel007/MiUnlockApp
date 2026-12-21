@@ -18,11 +18,10 @@
 ## 界面截图
 
 <div align="center">
-  <img src="Screenshots/Mode%20selection.png" width="160" alt="模式选择">
-  <img src="Screenshots/Bootloader%20unlock.png" width="160" alt="解锁 Bootloader">
-  <img src="Screenshots/Unlock%20settings.png" width="160" alt="解锁设置">
-  <img src="Screenshots/main.jpg" width="160" alt="申请模式">
-  <img src="Screenshots/settings.jpg" width="160" alt="设置界面">
+  <img src="Screenshots/模式选择.png" width="160" alt="模式选择">
+  <img src="Screenshots/解锁%20Bootloader.png" width="160" alt="解锁 Bootloader">
+  <img src="Screenshots/申请模式.jpg" width="160" alt="申请模式">
+  <img src="Screenshots/设置界面.jpg" width="160" alt="设置界面">
 </div>
 
 ## 功能特点
