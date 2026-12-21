@@ -5,6 +5,7 @@
 **A companion for applying to unlock a Xiaomi bootloader and for unlocking it straight from a phone.**
 
 [![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-ff6900)](README_RU.md)
+[![简体中文](https://img.shields.io/badge/README-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-ff6900)](README_ZH.md)
 [![Version](https://img.shields.io/badge/version-1.5-ff6900)](https://github.com/Matvel007/MiUnlockApp/releases)
 
 </div>
@@ -44,7 +45,7 @@ Application mode:
 - Stay active in the background with the screen off.
 - Show a live status in notifications, including a stop button.
 - Detailed log of every step with a “Copy full log” button — if something fails, the whole log is one tap away.
-- Switch between Russian, English and Chinese in the settings of either mode.
+- Switch between Russian, English and Chinese (machine translation) in the settings of either mode.
 - Keep account details on the device only.
 - Run on both 64-bit (arm64-v8a) and 32-bit (armeabi-v7a) ARM devices, as well as x86_64 (Chromebooks, emulators).
 

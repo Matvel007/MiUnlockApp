@@ -150,19 +150,27 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "ru") MiOrangeSoft else Color.Transparent),
-                        ) { Text("RU", fontWeight = FontWeight.Black) }
+                        ) { Text("🇷🇺", fontSize = 22.sp) }
                         OutlinedButton(
                             onClick = { dispatch(AppIntent.SetLanguage("en")) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "en") MiOrangeSoft else Color.Transparent),
-                        ) { Text("EN", fontWeight = FontWeight.Black) }
+                        ) { Text("🇬🇧", fontSize = 22.sp) }
                         OutlinedButton(
                             onClick = { dispatch(AppIntent.SetLanguage("zh")) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "zh") MiOrangeSoft else Color.Transparent),
-                        ) { Text("中文", fontWeight = FontWeight.Black) }
+                        ) { Text("🇨🇳", fontSize = 22.sp) }
+                    }
+                    if (state.settings.language == "zh") {
+                        Text(
+                            "注：简体中文界面由机器翻译生成，部分表述可能不够准确。",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
                 }
             }

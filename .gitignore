@@ -18,6 +18,7 @@ local.properties
 *.md
 !README.md
 !README_RU.md
+!README_ZH.md
 CHANGELOG.md
 PROJECT_REPORT.md
 UNLOCK.md
