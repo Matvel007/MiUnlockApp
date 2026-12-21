@@ -13,7 +13,7 @@
 > [!IMPORTANT]
 > MiUnlockApp is an independent app and is not affiliated with Xiaomi. It helps prepare and send the standard application, but Xiaomi decides whether to grant access.
 >
-> **Translation note:** the Chinese (简体中文) interface and the Chinese README are **machine-translated** and may contain inaccuracies.
+> **Translation note:** the English interface and this English README are **machine-translated** and may contain inaccuracies.
 
 ## Screenshots
 
