@@ -13,11 +13,12 @@ enum class UnlockStep {
     DEVICE, PRODUCT, TOKEN, NONCE, CLEAR, AHA, STAGE, UNLOCK, DONE,
 }
 
-/** Сообщение шага сразу на двух языках: интерфейс выбирает нужный при отрисовке. */
+/** Сообщение шага сразу на трёх языках: интерфейс выбирает нужный при отрисовке. */
 data class UnlockProgress(
     val step: UnlockStep,
     val ru: String,
     val en: String,
+    val zh: String = en,
 )
 
 /** Результат всей операции. */
@@ -224,13 +225,13 @@ class UnlockWorkflow(
         // Текущий шаг: при исключении важно сказать, где именно встало,
         // а не валить всё на «DEVICE».
         var current = UnlockStep.DEVICE
-        fun step(s: UnlockStep, ru: String, en: String) {
+        fun step(s: UnlockStep, ru: String, en: String, zh: String = en) {
             current = s
             DebugLog.add(LogLevel.INFO, LogTag.APP, "шаг $s: $ru")
-            listener.onProgress(UnlockProgress(s, ru, en))
+            listener.onProgress(UnlockProgress(s, ru, en, zh))
         }
 
-        step(UnlockStep.DEVICE, "Открываю USB-устройство", "Opening the USB device")
+        step(UnlockStep.DEVICE, "Открываю USB-устройство", "Opening the USB device", "正在打开 USB 设备")
         DebugLog.add(
             LogLevel.INFO,
             LogTag.AUTH,
@@ -244,17 +245,17 @@ class UnlockWorkflow(
             return UnlockOutcome.Failure(UnlockStep.DEVICE, it.message ?: "не удалось открыть устройство")
         }
         try {
-            step(UnlockStep.PRODUCT, "Читаю codename устройства", "Reading the device codename")
+            step(UnlockStep.PRODUCT, "Читаю codename устройства", "Reading the device codename", "正在读取设备代号")
             val product = FastbootCommands(usb).product().getOrElse {
                 return UnlockOutcome.Failure(UnlockStep.PRODUCT, it.message ?: "нет codename")
             }
-            listener.onProgress(UnlockProgress(UnlockStep.PRODUCT, "Устройство: $product", "Device: $product"))
+            listener.onProgress(UnlockProgress(UnlockStep.PRODUCT, "Устройство: $product", "Device: $product", "设备：$product"))
 
-            step(UnlockStep.TOKEN, "Читаю токен устройства", "Reading the device token")
+            step(UnlockStep.TOKEN, "Читаю токен устройства", "Reading the device token", "正在读取设备令牌")
             val token = FastbootCommands(usb).token().getOrElse {
                 return UnlockOutcome.Failure(UnlockStep.TOKEN, it.message ?: "нет токена")
             }
-            listener.onProgress(UnlockProgress(UnlockStep.TOKEN, "Токен получен, ${token.length} символов", "Token received, ${token.length} chars"))
+            listener.onProgress(UnlockProgress(UnlockStep.TOKEN, "Токен получен, ${token.length} символов", "Token received, ${token.length} chars", "已获取令牌，共 ${token.length} 个字符"))
             runCatching { onToken(product, token) }
                 .onFailure { DebugLog.warn(LogTag.APP, "токен не сохранён: ${it.message}") }
 
@@ -281,7 +282,7 @@ class UnlockWorkflow(
                     "домены ${domains.joinToString(" → ")}",
             )
 
-            step(UnlockStep.NONCE, "Запрашиваю nonce", "Requesting a nonce")
+            step(UnlockStep.NONCE, "Запрашиваю nonce", "Requesting a nonce", "正在请求 nonce")
             var nonce1: UnlockApiResult? = null
             var domain = domains.first()
             var lastError: Throwable? = null
@@ -315,7 +316,7 @@ class UnlockWorkflow(
                 return UnlockOutcome.Failure(UnlockStep.NONCE, "сервер вернул пустой nonce")
             }
 
-            step(UnlockStep.CLEAR, "Проверяю, будут ли стёрты данные", "Checking whether data will be wiped")
+            step(UnlockStep.CLEAR, "Проверяю, будут ли стёрты данные", "Checking whether data will be wiped", "正在检查是否会清除数据")
             val clear = api.deviceClear(domain, product, nonce, session.ssecurity, session.cookies)
             DebugLog.trace(LogTag.API, "device/clear: код ${clear.code} ${clear.desc}")
             if (!clear.isOk) {
@@ -325,12 +326,19 @@ class UnlockWorkflow(
                 DebugLog.warn(LogTag.API, "device/clear отказал: ${clear.code} ${clear.desc}")
             }
             val info = api.parseClear(clear)
-            listener.onProgress(UnlockProgress(UnlockStep.CLEAR, info.notice.ifEmpty { "проверка пройдена" }, info.notice.ifEmpty { "check passed" }))
+            listener.onProgress(
+                UnlockProgress(
+                    UnlockStep.CLEAR,
+                    info.notice.ifEmpty { "проверка пройдена" },
+                    info.notice.ifEmpty { "check passed" },
+                    info.notice.ifEmpty { "检查通过" },
+                ),
+            )
             if (!onConfirmClear(info.cleanOrNot, info.notice)) {
                 return UnlockOutcome.Cancelled
             }
 
-            step(UnlockStep.AHA, "Запрашиваю подпись у Xiaomi", "Requesting the Xiaomi signature")
+            step(UnlockStep.AHA, "Запрашиваю подпись у Xiaomi", "Requesting the Xiaomi signature", "正在向小米请求解锁签名")
             // ahaUnlock привязан к дата-центру: при неверной зоне Xiaomi
             // отвечает 20031/20045 даже на привязанное устройство. В справочнике
             // кодов MiForge это прямо указано: «если аккаунт уже привязан,
@@ -421,7 +429,7 @@ class UnlockWorkflow(
                 return UnlockOutcome.Failure(UnlockStep.AHA, "сервер вернул пустой encryptData")
             }
 
-            step(UnlockStep.STAGE, "Передаю подпись в загрузчик", "Uploading the signature to the bootloader")
+            step(UnlockStep.STAGE, "Передаю подпись в загрузчик", "Uploading the signature to the bootloader", "正在将签名写入引导加载程序")
             DebugLog.trace(LogTag.APP, "encryptData: ${encryptData.length} символов hex")
             val bytes = runCatching { UnlockCrypto.hexToBytes(encryptData) }.getOrElse {
                 return UnlockOutcome.Failure(UnlockStep.STAGE, "encryptData не hex")
@@ -430,12 +438,12 @@ class UnlockWorkflow(
                 return UnlockOutcome.Failure(UnlockStep.STAGE, it.message ?: "stage отклонён")
             }
 
-            step(UnlockStep.UNLOCK, "Разблокирую", "Unlocking")
+            step(UnlockStep.UNLOCK, "Разблокирую", "Unlocking", "正在解锁")
             val unlock = FastbootCommands(usb).oemUnlock().getOrElse {
                 return UnlockOutcome.Failure(UnlockStep.UNLOCK, it.message ?: "oem unlock отклонён")
             }
 
-            step(UnlockStep.DONE, "Готово", "Done")
+            step(UnlockStep.DONE, "Готово", "Done", "完成")
             DebugLog.add(
                 LogLevel.INFO,
                 LogTag.APP,

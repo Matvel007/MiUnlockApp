@@ -44,7 +44,7 @@ Application mode:
 - Stay active in the background with the screen off.
 - Show a live status in notifications, including a stop button.
 - Detailed log of every step with a “Copy full log” button — if something fails, the whole log is one tap away.
-- Switch between Russian and English in the settings of either mode.
+- Switch between Russian, English and Chinese in the settings of either mode.
 - Keep account details on the device only.
 - Run on both 64-bit (arm64-v8a) and 32-bit (armeabi-v7a) ARM devices, as well as x86_64 (Chromebooks, emulators).
 

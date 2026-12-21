@@ -23,6 +23,12 @@ class WaitHoursTest {
     }
 
     @Test
+    fun `китайский текст сервера`() {
+        assertEquals(66, waitHoursIn("您的账号与设备的绑定时间太短，请 66 个小时后再试"))
+        assertEquals(72, waitHoursIn("请等待 72 小时"))
+    }
+
+    @Test
     fun `регистр не важен`() {
         assertEquals(5, waitHoursIn("WAIT 5 HOURS"))
     }

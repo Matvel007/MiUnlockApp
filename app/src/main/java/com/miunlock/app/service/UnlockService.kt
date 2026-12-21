@@ -20,7 +20,9 @@ import com.miunlock.app.domain.ServiceSnapshot
 import com.miunlock.app.data.AuthDump
 import com.miunlock.app.data.DebugLog
 import com.miunlock.app.domain.UserSettings
+import com.miunlock.app.ui.pickLang
 import com.miunlock.app.unlock.AccountStatus
+import com.miunlock.app.ui.pickLang
 import com.miunlock.app.unlock.AccountStatusChecker
 import com.miunlock.app.unlock.UnlockApi
 import kotlinx.coroutines.CancellationException
@@ -270,8 +272,8 @@ class UnlockService : Service() {
 
     private fun statusNotification(text: String) = NotificationCompat.Builder(this, STATUS_CHANNEL)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(if (statusNotificationsEnabled) t("Mi Unlock работает", "Mi Unlock is running") else "Mi Unlock")
-        .setContentText(if (statusNotificationsEnabled) notificationMessage(text) else t("Фоновая задача активна", "Background task is active"))
+        .setContentTitle(if (statusNotificationsEnabled) t("Mi Unlock работает", "Mi Unlock is running", "Mi Unlock 正在运行") else "Mi Unlock")
+        .setContentText(if (statusNotificationsEnabled) notificationMessage(text) else t("Фоновая задача активна", "Background task is active", "后台任务运行中"))
         .setOnlyAlertOnce(true)
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -279,7 +281,7 @@ class UnlockService : Service() {
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setContentIntent(openAppIntent())
         .apply {
-            if (statusNotificationsEnabled) addAction(0, t("Остановить", "Stop"), stopIntent())
+            if (statusNotificationsEnabled) addAction(0, t("Остановить", "Stop", "停止"), stopIntent())
         }
         .build()
 
@@ -294,7 +296,7 @@ class UnlockService : Service() {
 
     private fun statusIndicatorNotification(text: String) = NotificationCompat.Builder(this, STATUS_INDICATOR_CHANNEL)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(t("MiUnlockApp — ожидание запроса", "MiUnlockApp — waiting to send"))
+        .setContentTitle(t("MiUnlockApp — ожидание запроса", "MiUnlockApp — waiting to send", "MiUnlockApp — 等待发送申请"))
         .setContentText(notificationMessage(text))
         .setOnlyAlertOnce(true)
         .setSilent(true)
@@ -302,17 +304,17 @@ class UnlockService : Service() {
         .setAutoCancel(false)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setContentIntent(openAppIntent())
-        .addAction(0, t("Остановить", "Stop"), stopIntent())
+        .addAction(0, t("Остановить", "Stop", "停止"), stopIntent())
         .build()
 
     private fun showResult(success: Boolean, message: String, result: ApplyResult? = null) {
         resultShown = true
         val server = result?.serverTime?.atZone(ZoneId.of("Asia/Shanghai"))
             ?.format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-        val detail = if (server == null) notificationMessage(message) else "${notificationMessage(message)} · ${t("сервер", "server")}: $server GMT+8"
+        val detail = if (server == null) notificationMessage(message) else "${notificationMessage(message)} · ${t("сервер", "server", "服务器时间")}: $server GMT+8"
         val notification = NotificationCompat.Builder(this, RESULT_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (success) t("Готово — заявка принята", "Done — application accepted") else t("Результат заявки", "Application result"))
+            .setContentTitle(if (success) t("Готово — заявка принята", "Done — application accepted", "完成 — 申请已通过") else t("Результат заявки", "Application result", "申请结果"))
             .setContentText(detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
             .setAutoCancel(true)
@@ -331,9 +333,10 @@ class UnlockService : Service() {
         }
     }
 
-    private fun t(ru: String, en: String) = if (language == "en") en else ru
+    private fun t(ru: String, en: String, zh: String = en) = pickLang(language, ru, en, zh)
 
     private fun notificationMessage(message: String): String {
+        if (language == "zh") return notificationMessageZh(message)
         if (language != "en") return message
         if (message.contains(". Смещение: ")) {
             val (status, measurement) = message.split(". Смещение: ", limit = 2)
@@ -403,6 +406,86 @@ class UnlockService : Service() {
                 "Xiaomi returned an unknown status (${message.removePrefix("Xiaomi вернул незнакомый статус (").substringBefore(")")}). Check the application in Mi Community"
             message == "Пустой ответ сервера" -> "Empty server response"
             message == "Неизвестный ответ Xiaomi" -> "Unknown Xiaomi response"
+            else -> message
+        }
+    }
+
+    private fun notificationMessageZh(message: String): String {
+        if (message.contains(". Смещение: ")) {
+            val (status, measurement) = message.split(". Смещение: ", limit = 2)
+            return buildString {
+                append(notificationMessageZh(status))
+                append("。提前量：")
+                append(measurement.replace("средний RTT", "平均 RTT").replace("мс", "ms"))
+            }
+        }
+        return when {
+            message.startsWith("⏳ Разрешение есть, осталось ") ->
+                "⏳ 已获解锁资格，还需等待 ${message.removePrefix("⏳ Разрешение есть, осталось ").replace(" ч", " 小时")}"
+            message == "🎉 РАЗРЕШЕНИЕ ЕСТЬ — можно разблокировать" ->
+                "🎉 已获解锁资格 — 可以开始解锁"
+            message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ выдан до ") ->
+                "🎉 已获解锁资格！有效期至 ${message.removePrefix("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ выдан до ")}"
+            message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ к разблокировке выдан до ") ->
+                "🎉 已获解锁资格！解锁权限有效期至 ${message.removePrefix("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ к разблокировке выдан до ")}"
+            message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! ") ->
+                "🎉 已获解锁资格！${notificationMessageZh(message.removePrefix("🎉 РАЗРЕШЕНИЕ ЕСТЬ! "))}"
+
+            message == "📋 Заявка не подана — можно подавать" ->
+                "📋 尚未提交申请 — 可以申请"
+
+            message == "⛔ Аккаунт создан менее 30 дней назад" ->
+                "⛔ 账号注册时间不足 30 天"
+            message.startsWith("⛔ Ошибка аккаунта. Повторите после ") ->
+                "⛔ 账号受限，请在 ${message.removePrefix("⛔ Ошибка аккаунта. Повторите после ")} 后重试"
+
+            message.startsWith("Доступ к разблокировке уже получен до ") ->
+                "已获得解锁资格，有效期至 ${message.removePrefix("Доступ к разблокировке уже получен до ")}"
+            message.startsWith("Ошибка аккаунта. Повторите после ") ->
+                "账号受限，请在 ${message.removePrefix("Ошибка аккаунта. Повторите после ")} 后重试"
+            message.startsWith("Лимит заявок исчерпан. Повторите после ") ->
+                "今日申请名额已满，请在 ${message.removePrefix("Лимит заявок исчерпан. Повторите после ")} 后重试"
+            message.startsWith("Ошибка проверки: ") ->
+                "检查失败：${message.removePrefix("Ошибка проверки: ")}"
+            message.startsWith("Ошибка прокси: ") ->
+                "代理错误：${message.removePrefix("Ошибка прокси: ")}"
+            message.startsWith("До отправки: ") ->
+                "距发送还有：${message.removePrefix("До отправки: ")}"
+            message.startsWith("Сетевая попытка ") ->
+                "网络重试 ${message.removePrefix("Сетевая попытка ")}"
+            message.startsWith("Ошибка: ") ->
+                "错误：${message.removePrefix("Ошибка: ")}"
+
+            message == "Подготовка…" -> "准备中…"
+            message == "Готово к запуску" -> "准备就绪"
+            message == "Проверяю состояние аккаунта…" -> "正在检查账号状态…"
+            message == "Проверяю фактический статус аккаунта…" -> "正在复查实际账号状态…"
+            message == "Ожидаю окно подачи" -> "正在等待申请窗口"
+            message == "Прогреваю соединение…" -> "正在预热连接…"
+            message == "Отправляю заявку…" -> "正在提交申请…"
+            message == "Остановлено" -> "已停止"
+            message == "Остановлено пользователем" -> "用户已停止"
+            message == "Сетевая ошибка" -> "网络错误"
+            message == "Данные сохранены локально" -> "数据已保存在本地"
+            message == "Сначала укажите serviceToken и deviceId" -> "请先填写 serviceToken 和 deviceId"
+            message == "Сначала укажите данные аккаунта" -> "请先登录小米账号"
+            message == "Можно подать заявку" -> "可以提交申请"
+            message == "Аккаунт создан менее 30 дней назад" -> "账号注册时间不足 30 天"
+            message == "Заявка успешно подана" -> "解锁申请提交成功"
+            message == "Доступ успешно получен! (Xiaomi вернул ответ о лимите, но доступ активирован)" -> "已成功获得解锁资格！（小米返回名额提示，但权限已激活）"
+            message == "Xiaomi не подтвердил заявку явно. Проверяю статус аккаунта…" -> "小米未明确确认申请，正在检查账号状态…"
+            message.startsWith("Xiaomi не подтвердил заявку. Статус аккаунта: ") ->
+                "小米未确认申请。账号状态：" +
+                    notificationMessageZh(message.removePrefix("Xiaomi не подтвердил заявку. Статус аккаунта: "))
+            message.startsWith("Xiaomi не подтвердил заявку. ") ->
+                "小米未确认申请。" +
+                    notificationMessageZh(message.removePrefix("Xiaomi не подтвердил заявку. "))
+            message.startsWith("Xiaomi не назвал результат (") ->
+                "小米未返回明确结果（${message.removePrefix("Xiaomi не назвал результат (").substringBefore(")")}），正在复查账号状态…"
+            message.startsWith("Xiaomi вернул незнакомый статус (") ->
+                "小米返回未知状态（${message.removePrefix("Xiaomi вернул незнакомый статус (").substringBefore(")")}），请在小米社区查看申请结果"
+            message == "Пустой ответ сервера" -> "服务器返回空响应"
+            message == "Неизвестный ответ Xiaomi" -> "未知的小米服务器响应"
             else -> message
         }
     }

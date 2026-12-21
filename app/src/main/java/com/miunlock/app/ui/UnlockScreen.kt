@@ -81,10 +81,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Текст на двух языках: выбор делается при отрисовке, а не при записи. */
-data class Bilingual(val ru: String, val en: String) {
-    fun pick(language: String): String = if (language == "en") en else ru
-    val isEmpty: Boolean get() = ru.isEmpty() && en.isEmpty()
+/** Текст на доступных языках: выбор делается при отрисовке, а не при записи. */
+data class Bilingual(val ru: String, val en: String, val zh: String = en) {
+    fun pick(language: String): String = pickLang(language, ru, en, zh)
+    val isEmpty: Boolean get() = ru.isEmpty() && en.isEmpty() && zh.isEmpty()
 }
 
 /** Состояние экрана разблокировки. */
@@ -112,9 +112,9 @@ data class UnlockUiState(
     data class ClearConfirm(val cleanOrNot: Boolean, val notice: String)
 }
 
-private val HOURS = Regex("""(?<!\d)(\d{1,4})(?!\d)\s*(?:hour|hr|час)""", RegexOption.IGNORE_CASE)
+private val HOURS = Regex("""(?<!\d)(\d{1,4})(?!\d)\s*(?:hour|hr|час|个小时|小时)""", RegexOption.IGNORE_CASE)
 
-/** Срок ожидания из текста ответа сервера: «wait 71 hours», «71 час». */
+/** Срок ожидания из текста ответа сервера: «wait 71 hours», «71 час», «66 个小时». */
 internal fun waitHoursIn(message: String): Int? =
     HOURS.find(message)?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..10_000 }
 
@@ -126,10 +126,12 @@ internal fun unlockHint(code: Int?): Bilingual? = when (code) {
     10023, 20030 -> Bilingual(
         "У аккаунта закончился лимит разблокировок. С 2025 года Xiaomi разрешает одно устройство в год на аккаунт (в старом FAQ — одно в месяц и до четырёх в год).",
         "This account has used up its unlock quota. Since 2025 Xiaomi allows one device per year per account (the older FAQ says one per month, up to four per year).",
+        "该账号的解锁额度已用尽。自 2025 年起，小米规定每个账号每年只能解锁一台设备（旧版说明为每月一台、每年最多四台）。",
     )
     10005 -> Bilingual(
         "Сервер счёл запрос устаревшим. Нажмите «Разблокировать» ещё раз.",
         "The server treated the request as stale. Tap “Unlock” again.",
+        "服务器认为请求已过期，请再次点击“解锁”。",
     )
     20031 -> Bilingual(
         "Xiaomi не видит привязки аккаунта к этому устройству. Приложение уже перебрало все " +
@@ -140,12 +142,14 @@ internal fun unlockHint(code: Int?): Bilingual? = when (code) {
             "every Xiaomi data centre, so what remains is the binding. On the phone: Settings → " +
             "Additional settings → Developer options → Mi Unlock status → " +
             "“Add account and device”. It must be the same account as here.",
+        "小米未检测到该设备与账号的绑定记录（应用已尝试所有小米数据中心）。请在目标手机上打开“设置 → 更多设置 → 开发者选项 → 设备解锁状态”，点击“绑定账号和设备”，且必须使用与本应用相同的账号。",
     )
     20032 -> Bilingual(
         "Xiaomi не принял привязку. Проверьте, что на телефоне включён тот же аккаунт, " +
             "что и в приложении, вставлена SIM-карта и есть интернет.",
         "Xiaomi rejected the binding. Make sure the phone is signed in to the same account " +
             "as the app, with a SIM card inserted and internet available.",
+        "小米未接受绑定。请确认目标手机已登录与本应用相同的账号、已插入 SIM 卡并开启移动数据网络。",
     )
     20036 -> Bilingual(
         "Идёт обязательный отсчёт. Xiaomi считает его по паре «аккаунт + устройство» " +
@@ -154,58 +158,68 @@ internal fun unlockHint(code: Int?): Bilingual? = when (code) {
         "The mandatory waiting period is running. Xiaomi counts it per account-and-device " +
             "pair and will not unlock earlier. Do not add the account again — the countdown " +
             "would restart from zero.",
+        "正处于强制等待期。小米按“账号 + 设备”计算等待时间，未到期无法提前解锁。期间请勿在手机上重复绑定账号，否则倒计时将从头重新计算。",
     )
     20033 -> Bilingual(
         "Xiaomi ограничил аккаунт за подозрительную активность. Попробуйте включить " +
             "«Найти устройство» в настройках; если не поможет — нужен другой аккаунт.",
         "Xiaomi restricted this account for suspicious activity. Try enabling “Find device” " +
             "in settings; if that does not help, another account is required.",
+        "该账号因异常活动被小米限制。请尝试在手机设置中开启“查找设备”；若仍无法解决，需更换其他账号。",
     )
     20035 -> Bilingual(
         "Xiaomi требует более новую версию программы. Обновите приложение.",
         "Xiaomi requires a newer version of the tool. Update the app.",
+        "小米要求使用更新版本的解锁工具，请更新本应用。",
     )
     20038 -> Bilingual(
         "Устройство заблокировано аккаунтом через «Найти устройство». Зайдите на " +
             "i.mi.com/mobile/find, выберите это устройство и отключите поиск.",
         "The device is locked by an account through “Find device”. Open " +
             "i.mi.com/mobile/find, select this device and turn off locating.",
+        "设备已被“查找设备”锁定。请访问 i.mi.com/mobile/find，选择该设备并关闭查找功能。",
     )
     20039 -> Bilingual(
         "Токен устройства неполный — в нём нет всех нужных данных. Перезагрузите " +
             "телефон в fastboot заново и повторите.",
         "The device token is incomplete — it lacks required data. Reboot the phone " +
             "into fastboot again and retry.",
+        "设备令牌不完整，缺少必要信息。请将手机重新进入 fastboot 模式后重试。",
     )
     20041 -> Bilingual(
         "К аккаунту не привязан номер телефона. Добавьте номер: " +
             "account.xiaomi.com/pass/serviceLogin?checkSafePhone=true",
         "The account has no phone number linked. Add one: " +
             "account.xiaomi.com/pass/serviceLogin?checkSafePhone=true",
+        "该账号未绑定安全手机号。请前往绑定：account.xiaomi.com/pass/serviceLogin?checkSafePhone=true",
     )
     20045 -> Bilingual(
         "Не совпадает регион: аккаунт и устройство проданы в разных странах. " +
             "Для китайского устройства нужен китайский аккаунт, для глобального — глобальный.",
         "Region mismatch: the account and the device come from different markets. " +
             "A Chinese device needs a Chinese account, a global device a global one.",
+        "账号与设备的销售地区不匹配：国行设备需要使用国区小米账号，国际版设备需要使用国际区账号。",
     )
     30002 -> Bilingual(
         "Аккаунт не привязан в статусе разблокировки на устройстве. " +
             "Настройки → Для разработчиков → Статус разблокировки Mi → «Добавить аккаунт и устройство».",
         "The account is not bound in Mi Unlock status on the device. " +
             "Settings → Developer options → Mi Unlock status → “Add account and device”.",
+        "设备尚未在解锁状态中绑定账号。请前往“设置 → 开发者选项 → 设备解锁状态”，点击“绑定账号和设备”。",
     )
     10013 -> Bilingual(
         "Устройство активировано слишком недавно либо не активировано. Нужна SIM-карта " +
             "с интернетом и около 7 дней с момента активации.",
         "The device was activated too recently or not activated at all. A SIM card with " +
             "internet is required, and about 7 days since activation.",
+        "设备激活时间过短或尚未激活。需插入可联网的 SIM 卡并自激活起满约 7 天。",
     )
     10000 -> Bilingual(
         "Сервер не принял параметры: неверный токен устройства или codename. " +
             "Перезапустите приложение и повторите.",
         "The server rejected the parameters: bad device token or codename. " +
             "Restart the app and retry.",
+        "服务器拒绝了请求参数：设备令牌或代号无效。请重启应用后重试。",
     )
     else -> null
 }
@@ -226,7 +240,7 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
         lang = value
     }
 
-    private fun t(ru: String, en: String) = if (lang == "en") en else ru
+    private fun t(ru: String, en: String, zh: String = en) = pickLang(lang, ru, en, zh)
 
     private var confirmDeferred: CompletableDeferred<Boolean>? = null
 
@@ -325,22 +339,22 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                 errorCode = null,
                 errorHint = null,
                 waitHours = null,
-                status = Bilingual("Устройство не найдено", "No device found"),
+                status = Bilingual("Устройство не найдено", "No device found", "未找到设备"),
             )
-            DebugLog.add(t("Разблокировка: устройств в fastboot не найдено", "Unlock: no fastboot devices found"))
+            DebugLog.add(t("Разблокировка: устройств в fastboot не найдено", "Unlock: no fastboot devices found", "解锁：未找到处于 fastboot 模式的设备"))
             DebugLog.add(usb.allDevicesDiagnostics())
             return
         }
         val dev = found.first()
-        DebugLog.add(t("Разблокировка: найдено ${usb.deviceLabel(dev)}", "Unlock: found ${usb.deviceLabel(dev)}"))
+        DebugLog.add(t("Разблокировка: найдено ${usb.deviceLabel(dev)}", "Unlock: found ${usb.deviceLabel(dev)}", "解锁：已发现 ${usb.deviceLabel(dev)}"))
         usb.requestPermission(dev) { granted ->
             if (!granted) {
                 state = state.copy(
                     device = null,
                     deviceLabel = "",
                     product = "",
-                    error = t("Нет доступа к USB-устройству", "No USB permission"),
-                    status = Bilingual("Доступ к USB отклонён", "USB access denied"),
+                    error = t("Нет доступа к USB-устройству", "No USB permission", "未获得 USB 设备访问权限"),
+                    status = Bilingual("Доступ к USB отклонён", "USB access denied", "USB 访问被拒绝"),
                 )
                 return@requestPermission
             }
@@ -348,7 +362,7 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                 device = dev,
                 deviceLabel = usb.deviceLabel(dev),
                 error = null,
-                status = Bilingual("Читаю устройство…", "Reading the device…"),
+                status = Bilingual("Читаю устройство…", "Reading the device…", "正在读取设备…"),
             )
             // Codename читаем сразу: в fastboot USB-имена бесполезны — там
             // у всех «Google Android», а человеку нужно название модели.
@@ -362,12 +376,13 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                 state = state.copy(
                     product = codename,
                     deviceLabel = usb.friendlyLabel(dev, codename),
-                    status = Bilingual("Устройство подключено", "Device connected"),
+                    status = Bilingual("Устройство подключено", "Device connected", "设备已连接"),
                 )
                 DebugLog.add(
                     t(
                         "Разблокировка: codename $codename",
                         "Unlock: codename $codename",
+                        "解锁：设备代号 $codename",
                     ),
                 )
             }
@@ -388,11 +403,11 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
     fun startUnlock() {
         val dev = state.device
         if (dev == null) {
-            state = state.copy(error = t("Сначала подключите телефон", "Connect a phone first"))
+            state = state.copy(error = t("Сначала подключите телефон", "Connect a phone first", "请先连接手机"))
             return
         }
         if (!state.session.isValid) {
-            state = state.copy(error = t("Сначала войдите в Mi Account", "Sign in to Mi Account first"))
+            state = state.copy(error = t("Сначала войдите в Mi Account", "Sign in to Mi Account first", "请先登录小米账号"))
             return
         }
         if (state.running) return
@@ -402,9 +417,9 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
             error = null,
             errorCode = null,
             waitHours = null,
-            status = Bilingual("Подготовка…", "Preparing…"),
+            status = Bilingual("Подготовка…", "Preparing…", "准备中…"),
         )
-        DebugLog.add(t("Разблокировка: старт", "Unlock: started"))
+        DebugLog.add(t("Разблокировка: старт", "Unlock: started", "解锁：开始"))
 
         viewModelScope.launch {
             val session = runCatching { prepareSession(state.session) }.getOrDefault(state.session)
@@ -418,8 +433,8 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                         device = dev,
                         listener = { p ->
                             viewModelScope.launch {
-                                state = state.copy(step = p.step, status = Bilingual(p.ru, p.en))
-                                DebugLog.add(t("Разблокировка: ", "Unlock: ") + t(p.ru, p.en))
+                                state = state.copy(step = p.step, status = Bilingual(p.ru, p.en, p.zh))
+                                DebugLog.add(t("Разблокировка: ", "Unlock: ", "解锁：") + t(p.ru, p.en, p.zh))
                             }
                         },
                         onConfirmClear = { clean, notice ->
@@ -434,7 +449,7 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                         // без телефона, в том числе из режима подачи заявки.
                         onToken = { product, token ->
                             store.saveDeviceToken(product, token, session.userId)
-                            DebugLog.add(t("Токен устройства сохранён", "Device token saved"))
+                            DebugLog.add(t("Токен устройства сохранён", "Device token saved", "设备令牌已保存"))
                         },
                     )
                 }.getOrElse { UnlockOutcome.Failure(UnlockStep.DEVICE, it.message ?: "ошибка") }
@@ -447,19 +462,24 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                         Bilingual(
                             "Разблокировано — телефон перезагружается",
                             "Unlocked — the phone is rebooting",
+                            "已解锁 — 手机正在重启",
                         )
                     } else {
-                        Bilingual("Разблокировано", "Unlocked")
+                        Bilingual("Разблокировано", "Unlocked", "已解锁")
                     },
                     step = UnlockStep.DONE,
                 )
                 is UnlockOutcome.Cancelled -> state.copy(
                     running = false,
-                    status = Bilingual("Отменено", "Cancelled"),
+                    status = Bilingual("Отменено", "Cancelled", "已取消"),
                 )
                 is UnlockOutcome.Failure -> state.copy(
                     running = false,
-                    status = Bilingual("Остановлено на шаге ${outcome.step.name}", "Stopped at ${outcome.step.name}"),
+                    status = Bilingual(
+                        "Остановлено на шаге ${outcome.step.name}",
+                        "Stopped at ${outcome.step.name}",
+                        "在步骤 ${outcome.step.name} 停止",
+                    ),
                     error = outcome.message,
                     errorCode = outcome.code,
                     errorHint = unlockHint(outcome.code),
@@ -469,7 +489,7 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                     waitHours = outcome.waitHours ?: waitHoursIn(outcome.message),
                 )
             }
-            DebugLog.add(t("Разблокировка: ", "Unlock: ") + state.status.pick(lang))
+            DebugLog.add(t("Разблокировка: ", "Unlock: ", "解锁：") + state.status.pick(lang))
         }
     }
 }

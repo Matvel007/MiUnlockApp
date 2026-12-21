@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">MiUnlockApp</string>
+    <string name="channel_status_name">Статус заявки</string>
+    <string name="channel_status_desc">Показывает текущий статус ожидания подачи заявки</string>
+    <string name="channel_result_name">Результат заявки</string>
+    <string name="channel_result_desc">Уведомляет об успешной подаче или ошибке заявки</string>
+</resources>

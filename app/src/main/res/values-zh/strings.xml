@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">MiUnlockApp</string>
+    <string name="channel_status_name">解锁申请状态</string>
+    <string name="channel_status_desc">实时显示 Bootloader 解锁申请后台等待状态</string>
+    <string name="channel_result_name">解锁申请结果</string>
+    <string name="channel_result_desc">在解锁申请成功或失败时发送通知</string>
+</resources>

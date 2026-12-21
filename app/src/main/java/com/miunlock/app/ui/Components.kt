@@ -268,10 +268,10 @@ fun ConsoleScreen(onBack: () -> Unit) {
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Консоль", "Console"), style = MaterialTheme.typography.displaySmall)
+                    Text(tr("Консоль", "Console", "日志"), style = MaterialTheme.typography.displaySmall)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { DebugLog.clear() }) { Text(tr("ОЧИСТИТЬ", "CLEAR")) }
-                    TextButton(onClick = onBack) { Text(tr("ГОТОВО", "DONE")) }
+                    TextButton(onClick = { DebugLog.clear() }) { Text(tr("ОЧИСТИТЬ", "CLEAR", "清空")) }
+                    TextButton(onClick = onBack) { Text(tr("ГОТОВО", "DONE", "完成")) }
                 }
             }
             item {
@@ -291,9 +291,9 @@ fun ConsoleScreen(onBack: () -> Unit) {
                 ) {
                     Text(
                         if (copied) {
-                            tr("СКОПИРОВАНО", "COPIED")
+                            tr("СКОПИРОВАНО", "COPIED", "已复制")
                         } else {
-                            tr("КОПИРОВАТЬ ВЕСЬ ЛОГ", "COPY FULL LOG")
+                            tr("КОПИРОВАТЬ ВЕСЬ ЛОГ", "COPY FULL LOG", "复制完整日志")
                         },
                     )
                 }
@@ -301,6 +301,7 @@ fun ConsoleScreen(onBack: () -> Unit) {
                     tr(
                         "Событий: ${events.size}. В копию попадает шапка с моделью, версией Android и сборкой.",
                         "Events: ${events.size}. The copy includes a header with model, Android version and build.",
+                        "记录数：${events.size}。复制内容包含机型、Android 版本及应用构建信息。",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
@@ -308,7 +309,7 @@ fun ConsoleScreen(onBack: () -> Unit) {
                 )
             }
             if (events.isEmpty()) {
-                item { Text(tr("Событий пока нет", "No events yet"), color = MaterialTheme.colorScheme.secondary) }
+                item { Text(tr("Событий пока нет", "No events yet", "暂无日志记录"), color = MaterialTheme.colorScheme.secondary) }
             } else {
                 items(events.reversed()) { event ->
                     val message = localizedDebugMessage(event.message, language)
@@ -350,6 +351,35 @@ fun ConsoleScreen(onBack: () -> Unit) {
 }
 
 fun localizedDebugMessage(message: String, language: String): String {
+    if (language == "zh") {
+        return when {
+            message == "Журнал очищен" -> "日志已清空"
+            message == "Запуск проверки" || message == "Запуск проверки аккаунта" -> "开始检查账号"
+            message == "Запуск фоновой подачи заявки" -> "启动后台申请任务"
+            message == "Проверка HTTP прокси" -> "正在测试 HTTP 代理"
+            message == "Прокси подключён" -> "代理已连接"
+            message == "Фоновая задача отменена" -> "后台任务已取消"
+            message.startsWith("Ошибка прокси: ") -> "代理错误：${message.removePrefix("Ошибка прокси: ")}"
+            message.startsWith("Ошибка проверки: ") -> "检查错误：${message.removePrefix("Ошибка проверки: ")}"
+            message == "Xiaomi state request через HTTP proxy" -> "通过 HTTP 代理请求小米账号状态"
+            message == "Xiaomi state request через без прокси" -> "直连请求小米账号状态（无代理）"
+            message.startsWith("Смещение: ") -> message
+                .replace("Смещение", "提前量")
+                .replace("быстрая половина RTT / 2 + запас", "较快半数 RTT / 2 + 余量")
+                .replace("мс", "ms")
+            message.startsWith("Сервис: ") -> message
+                .replace("Сервис:", "服务：")
+                .replace("Проверяю состояние аккаунта…", "正在检查账号状态…")
+                .replace("Ожидаю окно подачи", "正在等待申请窗口")
+                .replace("Прогреваю соединение…", "正在预热连接…")
+                .replace("Отправляю заявку…", "正在提交申请…")
+                .replace("Сетевая попытка", "网络重试")
+                .replace("ошибка выполнения", "执行错误")
+                .replace("Остановлено пользователем", "用户已停止")
+                .replace("Остановлено", "已停止")
+            else -> message
+        }
+    }
     if (language != "en") return message
     return when {
         message == "Журнал очищен" -> "Log cleared"

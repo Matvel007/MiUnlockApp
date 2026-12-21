@@ -285,7 +285,11 @@ private fun DualClockCard() {
     val format = DateTimeFormatter.ofPattern("HH:mm:ss")
     val date = DateTimeFormatter.ofPattern(
         "dd MMM, EEE",
-        if (LocalLanguage.current == "en") Locale.US else Locale("ru"),
+        when (LocalLanguage.current) {
+            "en" -> Locale.US
+            "zh" -> Locale.SIMPLIFIED_CHINESE
+            else -> Locale("ru")
+        },
     )
     val localZone = ZoneId.systemDefault()
     val beijingZone = ZoneId.of("Asia/Shanghai")
@@ -294,9 +298,9 @@ private fun DualClockCard() {
 
     SketchCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            ClockBlock(tr("МЕСТНОЕ", "LOCAL"), local.format(format), local.format(date), Modifier.weight(1f))
+            ClockBlock(tr("МЕСТНОЕ", "LOCAL", "本地时间"), local.format(format), local.format(date), Modifier.weight(1f))
             DoodleDivider()
-            ClockBlock(tr("ПЕКИН", "BEIJING"), beijing.format(format), "GMT+8 · ${beijing.format(date)}", Modifier.weight(1f))
+            ClockBlock(tr("ПЕКИН", "BEIJING", "北京时间"), beijing.format(format), "GMT+8 · ${beijing.format(date)}", Modifier.weight(1f))
         }
     }
 }
@@ -334,17 +338,17 @@ private fun StatusCard(state: AppState) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (missingCredentials) tr("Требуется вход", "Sign in required") else phaseTitle(snapshot.phase),
+                    if (missingCredentials) tr("Требуется вход", "Sign in required", "需要登录") else phaseTitle(snapshot.phase),
                     style = MaterialTheme.typography.titleMedium,
                     color = color,
                 )
                 AnimatedContent(
-                    if (missingCredentials) tr("Войдите в Mi Account", "Sign in to Mi Account") else localizedMessage(snapshot.message, language),
+                    if (missingCredentials) tr("Войдите в Mi Account", "Sign in to Mi Account", "请登录小米账号") else localizedMessage(snapshot.message, language),
                     label = "status",
                 ) { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 snapshot.target?.let {
                     val target = it.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd.MM HH:mm:ss.SSS"))
-                    Text("${tr("Старт", "Start")}: $target", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                    Text("${tr("Старт", "Start", "发送时间")}: $target", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                 }
             }
         }
@@ -355,10 +359,16 @@ private fun StatusCard(state: AppState) {
 private fun SchedulerCard(state: AppState, dispatch: (AppIntent) -> Unit) {
     val running = state.snapshot.phase in setOf(RunPhase.CHECKING, RunPhase.WAITING, RunPhase.WARMING, RunPhase.SENDING)
     SketchCard {
-        SectionTitle("01", tr("ТОЧНЫЙ ЗАПУСК", "PRECISE START"))
-        Text(tr("Заявка уйдёт перед 00:00 по Пекину. NTP-синхронизация компенсирует часы устройства.", "The request is sent before midnight in Beijing. NTP synchronization compensates device clock drift."))
+        SectionTitle("01", tr("ТОЧНЫЙ ЗАПУСК", "PRECISE START", "准时发送"))
+        Text(
+            tr(
+                "Заявка уйдёт перед 00:00 по Пекину. NTP-синхронизация компенсирует часы устройства.",
+                "The request is sent before midnight in Beijing. NTP synchronization compensates device clock drift.",
+                "申请将在北京时间 00:00 前准时发出，NTP 校时可消除设备时钟偏差。",
+            ),
+        )
         Spacer(Modifier.height(12.dp))
-        Text("${tr("Опережение", "Advance")}: ${state.settings.delayMs} ms", fontWeight = FontWeight.Bold)
+        Text("${tr("Опережение", "Advance", "提前量")}: ${state.settings.delayMs} ms", fontWeight = FontWeight.Bold)
         Slider(
             value = state.settings.delayMs.toFloat(),
             onValueChange = { dispatch(AppIntent.SetDelay((it / 50).roundToInt() * 50)) },
@@ -372,13 +382,13 @@ private fun SchedulerCard(state: AppState, dispatch: (AppIntent) -> Unit) {
                 modifier = Modifier.weight(1f),
                 enabled = !state.isBusy && !running,
                 shape = RoundedCornerShape(14.dp),
-            ) { Text(if (state.isBusy) tr("Проверяю…", "Checking…") else tr("Проверить", "Check")) }
+            ) { Text(if (state.isBusy) tr("Проверяю…", "Checking…", "检查中…") else tr("Проверить", "Check", "检查")) }
             Button(
                 onClick = { dispatch(if (running) AppIntent.Stop else AppIntent.Start) },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = if (running) MaterialTheme.colorScheme.error else MiOrange),
                 shape = RoundedCornerShape(14.dp),
-            ) { Text(if (running) tr("Остановить", "Stop") else tr("Запустить", "Start")) }
+            ) { Text(if (running) tr("Остановить", "Stop", "停止") else tr("Запустить", "Start", "启动")) }
         }
     }
 }
@@ -389,10 +399,10 @@ private fun AccountCard(
     onLogin: () -> Unit,
 ) {
     SketchCard {
-        SectionTitle("02", tr("АККАУНТ XIAOMI", "XIAOMI ACCOUNT"))
+        SectionTitle("02", tr("АККАУНТ XIAOMI", "XIAOMI ACCOUNT", "小米账号"))
         Text(
-            if (state.settings.credentials.isValid) tr("Сессия Mi Community подключена", "Mi Community session connected")
-            else tr("Войдите через Xiaomi Account, чтобы получить сессию Mi Community.", "Sign in to Xiaomi Account to get a Mi Community session."),
+            if (state.settings.credentials.isValid) tr("Сессия Mi Community подключена", "Mi Community session connected", "小米社区会话已连接")
+            else tr("Войдите через Xiaomi Account, чтобы получить сессию Mi Community.", "Sign in to Xiaomi Account to get a Mi Community session.", "登录小米账号以获取小米社区会话。"),
             style = MaterialTheme.typography.bodyMedium,
             color = if (state.settings.credentials.isValid) Color(0xFF239B56) else MaterialTheme.colorScheme.onSurface,
         )
@@ -403,7 +413,7 @@ private fun AccountCard(
             colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Text(if (state.settings.credentials.isValid) tr("СМЕНИТЬ / ОБНОВИТЬ ВХОД", "CHANGE / REFRESH SIGN-IN") else tr("ВОЙТИ В MI ACCOUNT", "SIGN IN TO MI ACCOUNT"))
+            Text(if (state.settings.credentials.isValid) tr("СМЕНИТЬ / ОБНОВИТЬ ВХОД", "CHANGE / REFRESH SIGN-IN", "更换 / 刷新登录") else tr("ВОЙТИ В MI ACCOUNT", "SIGN IN TO MI ACCOUNT", "登录小米账号"))
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -411,11 +421,13 @@ private fun AccountCard(
                 tr(
                     "Остаток ожидания читается по сохранённому токену телефона — подключать его не нужно.",
                     "The remaining waiting time is read from the saved device token — no need to reconnect the phone.",
+                    "剩余等待时间可通过已保存的设备令牌读取，无需重新连接手机。",
                 )
             } else {
                 tr(
                     "Чтобы видеть остаток ожидания, один раз подключите телефон в fastboot в режиме разблокировки.",
                     "To see the remaining waiting time, connect the phone in fastboot once in the unlock mode.",
+                    "如需查看剩余等待时间，请在解锁模式下将手机进入 fastboot 连接一次。",
                 )
             },
             fontSize = 12.sp,
@@ -432,9 +444,9 @@ private fun RetryLaterDialog(afterAnswer: Boolean, onAccept: (Boolean) -> Unit) 
         title = {
             Text(
                 if (afterAnswer) {
-                    tr("Ответ «попробуйте завтра»", "“Try tomorrow” answer")
+                    tr("Ответ «попробуйте завтра»", "“Try tomorrow” answer", "关于“请明天再试”的提示")
                 } else {
-                    tr("Важно знать до подачи", "Important before you apply")
+                    tr("Важно знать до подачи", "Important before you apply", "申请前须知")
                 },
             )
         },
@@ -448,6 +460,7 @@ private fun RetryLaterDialog(afterAnswer: Boolean, onAccept: (Boolean) -> Unit) 
                         "If the app answers “try later” or “try tomorrow” after applying, it is not a " +
                             "rejection yet. Xiaomi's servers sometimes glitch: the request actually " +
                             "goes through and permission is granted, while the app shows an error.",
+                        "如果提交后收到“请稍后再试”或“请明天再试”，这并不一定代表申请失败。小米服务器有时会在实际已发放解锁资格的情况下仍返回名额已满或报错提示。",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -460,6 +473,7 @@ private fun RetryLaterDialog(afterAnswer: Boolean, onAccept: (Boolean) -> Unit) 
                         "To check: on the phone open Settings → Additional settings → Developer options → " +
                             "Mi Unlock status → the “Add account and device” button. If the account binds, " +
                             "you have permission.",
+                        "确认方法：在手机上打开“设置 → 更多设置 → 开发者选项 → 设备解锁状态”，点击“绑定账号和设备”。如果能够成功绑定，说明已获得解锁资格。",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -470,6 +484,7 @@ private fun RetryLaterDialog(afterAnswer: Boolean, onAccept: (Boolean) -> Unit) 
                             "Не привязывайте повторно — отсчёт начнётся заново.",
                         "Binding works only after permission is granted. " +
                             "Do not bind again — the countdown restarts.",
+                        "只有获得资格后才能绑定设备。绑定后请勿重复点击绑定，否则等待倒计时会重新开始。",
                     ),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.secondary,
@@ -478,7 +493,7 @@ private fun RetryLaterDialog(afterAnswer: Boolean, onAccept: (Boolean) -> Unit) 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = dontShowAgain, onCheckedChange = { dontShowAgain = it })
                     Text(
-                        tr("Больше не показывать", "Do not show again"),
+                        tr("Больше не показывать", "Do not show again", "不再显示"),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -486,7 +501,7 @@ private fun RetryLaterDialog(afterAnswer: Boolean, onAccept: (Boolean) -> Unit) 
         },
         confirmButton = {
             TextButton(onClick = { onAccept(dontShowAgain) }) {
-                Text(tr("ПРИНЯТЬ", "ACCEPT"), fontWeight = FontWeight.Black)
+                Text(tr("ПРИНЯТЬ", "ACCEPT", "知道了"), fontWeight = FontWeight.Black)
             }
         },
     )
@@ -494,17 +509,18 @@ private fun RetryLaterDialog(afterAnswer: Boolean, onAccept: (Boolean) -> Unit) 
 
 @Composable
 private fun phaseTitle(phase: RunPhase) = when (phase) {
-    RunPhase.IDLE -> tr("Готов к работе", "Ready")
-    RunPhase.CHECKING -> tr("Проверка", "Checking")
-    RunPhase.WAITING -> tr("Ожидание", "Waiting")
-    RunPhase.WARMING -> tr("Финальная подготовка", "Final preparation")
-    RunPhase.SENDING -> tr("Отправка", "Sending")
-    RunPhase.SUCCESS -> tr("Успешно", "Success")
-    RunPhase.ERROR -> tr("Нужна проверка", "Needs attention")
-    RunPhase.STOPPED -> tr("Остановлено", "Stopped")
+    RunPhase.IDLE -> tr("Готов к работе", "Ready", "就绪")
+    RunPhase.CHECKING -> tr("Проверка", "Checking", "正在检查")
+    RunPhase.WAITING -> tr("Ожидание", "Waiting", "等待窗口")
+    RunPhase.WARMING -> tr("Финальная подготовка", "Final preparation", "连接预热")
+    RunPhase.SENDING -> tr("Отправка", "Sending", "正在提交")
+    RunPhase.SUCCESS -> tr("Успешно", "Success", "成功")
+    RunPhase.ERROR -> tr("Нужна проверка", "Needs attention", "需要留意")
+    RunPhase.STOPPED -> tr("Остановлено", "Stopped", "已停止")
 }
 
 private fun localizedMessage(message: String, language: String): String {
+    if (language == "zh") return localizedMessageZh(message)
     if (language != "en") return message
     if (message.contains(". Смещение: ")) {
         val (status, measurement) = message.split(". Смещение: ", limit = 2)
@@ -515,6 +531,18 @@ private fun localizedMessage(message: String, language: String): String {
         }
     }
     return when {
+        message.startsWith("Смещение: ") ->
+            "Advance: ${message.removePrefix("Смещение: ").replace("мс", "ms")}"
+        message.startsWith("Разрешение есть · смещение ") ->
+            "Permission granted · advance ${message.removePrefix("Разрешение есть · смещение ").replace("мс", "ms")}"
+        message.startsWith("Осталось ") && message.contains(" ч · смещение ") -> {
+            val (hours, adv) = message.removePrefix("Осталось ").split(" ч · смещение ", limit = 2)
+            "$hours h left · advance ${adv.replace("мс", "ms")}"
+        }
+        message.startsWith("⏳ Разрешение есть, осталось ") ->
+            "⏳ Permission granted, ${message.removePrefix("⏳ Разрешение есть, осталось ").replace(" ч", " h")} left"
+        message == "🎉 РАЗРЕШЕНИЕ ЕСТЬ — можно разблокировать" ->
+            "🎉 PERMISSION GRANTED — ready to unlock"
         message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ выдан до ") ->
             "🎉 PERMISSION GRANTED! Access granted until ${message.removePrefix("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ выдан до ")}"
         message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ к разблокировке выдан до ") ->
@@ -535,6 +563,9 @@ private fun localizedMessage(message: String, language: String): String {
         message.startsWith("Xiaomi не подтвердил заявку. Статус аккаунта: ") ->
             "Xiaomi did not confirm the application. Account status: " +
                 localizedMessage(message.removePrefix("Xiaomi не подтвердил заявку. Статус аккаунта: "), "en")
+        message.startsWith("Xiaomi не подтвердил заявку. ") ->
+            "Xiaomi did not confirm the application. " +
+                localizedMessage(message.removePrefix("Xiaomi не подтвердил заявку. "), "en")
         message.startsWith("Xiaomi не назвал результат (") ->
             "Xiaomi did not report a result (${message.removePrefix("Xiaomi не назвал результат (").substringBefore(")")}). Checking account status…"
         message.startsWith("Xiaomi вернул незнакомый статус (") ->
@@ -575,9 +606,104 @@ private fun localizedMessage(message: String, language: String): String {
         message == "Пустой ответ сервера" -> "Empty server response"
         message == "Неизвестный ответ Xiaomi" -> "Unknown Xiaomi response"
         message == "Ошибка параметров" -> "Invalid parameters"
+        message == "Требуется повторный вход" -> "Sign in again required"
+        message == "Аккаунт заблокирован" -> "Account is blocked"
         message == "Прокси недоступен" -> "Proxy unavailable"
         message == "Прокси подключён" -> "Proxy connected"
         message == "Прокси не проверен" -> "Proxy not verified"
+        else -> message
+    }
+}
+
+private fun localizedMessageZh(message: String): String {
+    if (message.contains(". Смещение: ")) {
+        val (status, measurement) = message.split(". Смещение: ", limit = 2)
+        return buildString {
+            append(localizedMessageZh(status))
+            append("。提前量：")
+            append(measurement.replace("средний RTT", "平均 RTT").replace("мс", "ms"))
+        }
+    }
+    return when {
+        message.startsWith("Смещение: ") ->
+            "提前量：${message.removePrefix("Смещение: ").replace("мс", "ms")}"
+        message.startsWith("Разрешение есть · смещение ") ->
+            "已获解锁资格 · 提前量 ${message.removePrefix("Разрешение есть · смещение ").replace("мс", "ms")}"
+        message.startsWith("Осталось ") && message.contains(" ч · смещение ") -> {
+            val (hours, adv) = message.removePrefix("Осталось ").split(" ч · смещение ", limit = 2)
+            "还需等待 $hours 小时 · 提前量 ${adv.replace("мс", "ms")}"
+        }
+        message.startsWith("⏳ Разрешение есть, осталось ") ->
+            "⏳ 已获解锁资格，还需等待 ${message.removePrefix("⏳ Разрешение есть, осталось ").replace(" ч", " 小时")}"
+        message == "🎉 РАЗРЕШЕНИЕ ЕСТЬ — можно разблокировать" ->
+            "🎉 已获解锁资格 — 可以开始解锁"
+        message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ выдан до ") ->
+            "🎉 已获解锁资格！有效期至 ${message.removePrefix("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ выдан до ")}"
+        message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ к разблокировке выдан до ") ->
+            "🎉 已获解锁资格！解锁权限有效期至 ${message.removePrefix("🎉 РАЗРЕШЕНИЕ ЕСТЬ! Доступ к разблокировке выдан до ")}"
+        message.startsWith("🎉 РАЗРЕШЕНИЕ ЕСТЬ! ") ->
+            "🎉 已获解锁资格！${localizedMessageZh(message.removePrefix("🎉 РАЗРЕШЕНИЕ ЕСТЬ! "))}"
+
+        message == "📋 Заявка не подана — можно подавать" ->
+            "📋 尚未提交申请 — 可以申请"
+        message == "⛔ Аккаунт создан менее 30 дней назад" ->
+            "⛔ 账号注册时间不足 30 天"
+        message.startsWith("⛔ Ошибка аккаунта. Повторите после ") ->
+            "⛔ 账号受限，请在 ${message.removePrefix("⛔ Ошибка аккаунта. Повторите после ")} 后重试"
+
+        message.startsWith("Доступ к разблокировке уже получен до ") ->
+            "已获得解锁资格，有效期至 ${message.removePrefix("Доступ к разблокировке уже получен до ")}"
+        message.startsWith("Xiaomi не подтвердил заявку. Статус аккаунта: ") ->
+            "小米未确认申请。账号状态：" +
+                localizedMessageZh(message.removePrefix("Xiaomi не подтвердил заявку. Статус аккаунта: "))
+        message.startsWith("Xiaomi не подтвердил заявку. ") ->
+            "小米未确认申请。" +
+                localizedMessageZh(message.removePrefix("Xiaomi не подтвердил заявку. "))
+        message.startsWith("Xiaomi не назвал результат (") ->
+            "小米未返回明确结果（${message.removePrefix("Xiaomi не назвал результат (").substringBefore(")")}），正在复查账号状态…"
+        message.startsWith("Xiaomi вернул незнакомый статус (") ->
+            "小米返回未知状态（${message.removePrefix("Xiaomi вернул незнакомый статус (").substringBefore(")")}），请在小米社区查看申请结果"
+        message.startsWith("Ошибка аккаунта. Повторите после ") ->
+            "账号受限，请在 ${message.removePrefix("Ошибка аккаунта. Повторите после ")} 后重试"
+        message.startsWith("Лимит заявок исчерпан. Повторите после ") ->
+            "今日申请名额已满，请在 ${message.removePrefix("Лимит заявок исчерпан. Повторите после ")} 后重试"
+        message.startsWith("Ошибка проверки: ") ->
+            "检查失败：${message.removePrefix("Ошибка проверки: ")}"
+        message.startsWith("Ошибка прокси: ") ->
+            "代理错误：${message.removePrefix("Ошибка прокси: ")}"
+        message.startsWith("До отправки: ") ->
+            "距发送还有：${message.removePrefix("До отправки: ")}"
+        message.startsWith("Сетевая попытка ") ->
+            "网络重试 ${message.removePrefix("Сетевая попытка ")}"
+        message.startsWith("Ошибка: ") ->
+            "错误：${message.removePrefix("Ошибка: ")}"
+
+        message == "Подготовка…" -> "准备中…"
+        message == "Готово к запуску" -> "准备就绪"
+        message == "Проверяю состояние аккаунта…" -> "正在检查账号状态…"
+        message == "Проверяю фактический статус аккаунта…" -> "正在复查实际账号状态…"
+        message == "Ожидаю окно подачи" -> "正在等待申请窗口"
+        message == "Прогреваю соединение…" -> "正在预热连接…"
+        message == "Отправляю заявку…" -> "正在提交申请…"
+        message == "Остановлено" -> "已停止"
+        message == "Остановлено пользователем" -> "用户已停止"
+        message == "Сетевая ошибка" -> "网络错误"
+        message == "Данные сохранены локально" -> "数据已保存在本地"
+        message == "Сначала укажите serviceToken и deviceId" -> "请先填写 serviceToken 和 deviceId"
+        message == "Сначала укажите данные аккаунта" -> "请先登录小米账号"
+        message == "Можно подать заявку" -> "可以提交申请"
+        message == "Аккаунт создан менее 30 дней назад" -> "账号注册时间不足 30 天"
+        message == "Заявка успешно подана" -> "解锁申请提交成功"
+        message == "Доступ успешно получен! (Xiaomi вернул ответ о лимите, но доступ активирован)" -> "已成功获得解锁资格！（小米返回名额提示，但权限已激活）"
+        message == "Xiaomi не подтвердил заявку явно. Проверяю статус аккаунта…" -> "小米未明确确认申请，正在检查账号状态…"
+        message == "Пустой ответ сервера" -> "服务器返回空响应"
+        message == "Неизвестный ответ Xiaomi" -> "未知的小米服务器响应"
+        message == "Ошибка параметров" -> "参数错误"
+        message == "Требуется повторный вход" -> "需要重新登录"
+        message == "Аккаунт заблокирован" -> "账号已被封禁"
+        message == "Прокси недоступен" -> "代理不可用"
+        message == "Прокси подключён" -> "代理已连接"
+        message == "Прокси не проверен" -> "代理未测试"
         else -> message
     }
 }

@@ -136,25 +136,33 @@ fun SettingsScreen(
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Настройки", "Settings"), style = MaterialTheme.typography.displaySmall)
+                    Text(tr("Настройки", "Settings", "设置"), style = MaterialTheme.typography.displaySmall)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onBack) { Text(tr("ГОТОВО", "DONE")) }
+                    TextButton(onClick = onBack) { Text(tr("ГОТОВО", "DONE", "完成")) }
                 }
             }
             item {
                 SketchCard {
-                    SectionTitle("01", tr("ЯЗЫК", "LANGUAGE"))
+                    SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = { dispatch(AppIntent.SetLanguage("ru")) },
                             modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "ru") MiOrangeSoft else Color.Transparent),
-                        ) { Text("🇷🇺", fontSize = 22.sp) }
+                        ) { Text("RU", fontWeight = FontWeight.Black) }
                         OutlinedButton(
                             onClick = { dispatch(AppIntent.SetLanguage("en")) },
                             modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "en") MiOrangeSoft else Color.Transparent),
-                        ) { Text("🇬🇧", fontSize = 22.sp) }
+                        ) { Text("EN", fontWeight = FontWeight.Black) }
+                        OutlinedButton(
+                            onClick = { dispatch(AppIntent.SetLanguage("zh")) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "zh") MiOrangeSoft else Color.Transparent),
+                        ) { Text("中文", fontWeight = FontWeight.Black) }
                     }
                 }
             }
@@ -162,7 +170,7 @@ fun SettingsScreen(
             item { ProxyCard(state, dispatch) }
             item {
                 Text(
-                    "${tr("Версия", "Version")} ${BuildConfig.VERSION_NAME}",
+                    "${tr("Версия", "Version", "版本")} ${BuildConfig.VERSION_NAME}",
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.secondary,
                     textAlign = TextAlign.Center,
@@ -182,43 +190,59 @@ private fun SettingsCard(
     onNotificationSettings: () -> Unit,
 ) {
     SketchCard {
-        SectionTitle("02", tr("НАДЕЖНОСТЬ", "RELIABILITY"))
-        ToggleRow(tr("Автовосстановление после перезагрузки", "Resume after reboot"), state.settings.autoResume) { dispatch(AppIntent.SetAutoResume(it)) }
-        ToggleRow(tr("Вибрация результата", "Vibrate on result"), state.settings.vibration) { dispatch(AppIntent.SetVibration(it)) }
-        ToggleRow(tr("Статус и кнопка остановки в уведомлениях", "Status and stop button in notifications"), state.settings.statusNotifications) { dispatch(AppIntent.SetStatusNotifications(it)) }
+        SectionTitle("02", tr("НАДЕЖНОСТЬ", "RELIABILITY", "后台保活"))
+        ToggleRow(tr("Автовосстановление после перезагрузки", "Resume after reboot", "重启后自动恢复等待"), state.settings.autoResume) { dispatch(AppIntent.SetAutoResume(it)) }
+        ToggleRow(tr("Вибрация результата", "Vibrate on result", "出结果时震动提醒"), state.settings.vibration) { dispatch(AppIntent.SetVibration(it)) }
+        ToggleRow(tr("Статус и кнопка остановки в уведомлениях", "Status and stop button in notifications", "通知栏显示状态与停止按钮"), state.settings.statusNotifications) { dispatch(AppIntent.SetStatusNotifications(it)) }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onBatterySettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Text(tr("Отключить экономию батареи", "Disable battery optimization"))
+            Text(tr("Отключить экономию батареи", "Disable battery optimization", "关闭电池优化"))
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onNotificationSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Text(tr("Включить уведомления", "Enable notifications"))
+            Text(tr("Включить уведомления", "Enable notifications", "开启通知权限"))
         }
-        Text(tr("Для длительного ожидания не отключайте системное уведомление Mi Unlock. На Xiaomi также включите Автозапуск и режим батареи «Без ограничений».", "For long waits, keep the Mi Unlock system notification enabled. On Xiaomi, also enable Autostart and Unrestricted battery mode."), fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 8.dp))
+        Text(
+            tr(
+                "Для длительного ожидания не отключайте системное уведомление Mi Unlock. На Xiaomi также включите Автозапуск и режим батареи «Без ограничений».",
+                "For long waits, keep the Mi Unlock system notification enabled. On Xiaomi, also enable Autostart and Unrestricted battery mode.",
+                "长时间后台等待时请勿关闭 Mi Unlock 常驻通知。小米手机还需开启“自启动”并将省电策略设为“无限制”。",
+            ),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }
 
 @Composable
 private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
     val proxy = state.settings.proxy
-    val status = if (proxy.isEnabled) state.proxyStatus ?: tr("Прокси не проверен", "Proxy not checked") else null
-    val statusColor = when (status) {
+    val rawStatus = if (proxy.isEnabled) state.proxyStatus else null
+    val status = when {
+        !proxy.isEnabled -> null
+        rawStatus == "Прокси подключён" -> tr("Прокси подключён", "Proxy connected", "代理已连接")
+        rawStatus == "Прокси недоступен" -> tr("Прокси недоступен", "Proxy unavailable", "代理不可用")
+        else -> tr("Прокси не проверен", "Proxy not checked", "代理未测试")
+    }
+    val statusColor = when (rawStatus) {
         "Прокси подключён" -> Color(0xFF239B56)
         "Прокси недоступен" -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.secondary
     }
     SketchCard {
-        SectionTitle("03", tr("ПРОКСИ ДЛЯ ЗАЯВКИ", "APPLICATION PROXY"))
+        SectionTitle("03", tr("ПРОКСИ ДЛЯ ЗАЯВКИ", "APPLICATION PROXY", "申请代理"))
         Text(
             tr(
                 "При включении все запросы Xiaomi для проверки и подачи идут только через этот прокси.",
                 "When enabled, all Xiaomi checks and application requests use only this proxy.",
+                "启用后，所有小米状态检查与申请请求都将仅通过此代理发送。",
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProxyTypeButton(tr("ВЫКЛ", "OFF"), proxy.type == ProxyType.NONE, Modifier.weight(1f)) {
+            ProxyTypeButton(tr("ВЫКЛ", "OFF", "关闭"), proxy.type == ProxyType.NONE, Modifier.weight(1f)) {
                 dispatch(AppIntent.SetProxyType(ProxyType.NONE))
             }
             ProxyTypeButton("HTTP", proxy.type == ProxyType.HTTP, Modifier.weight(1f)) {
@@ -230,7 +254,7 @@ private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
             OutlinedTextField(
                 value = proxy.host,
                 onValueChange = { dispatch(AppIntent.SetProxyHost(it)) },
-                label = { Text(tr("IP или хост", "IP or host")) },
+                label = { Text(tr("IP или хост", "IP or host", "IP 或主机")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -238,7 +262,7 @@ private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
             OutlinedTextField(
                 value = proxy.port.takeIf { it > 0 }?.toString().orEmpty(),
                 onValueChange = { dispatch(AppIntent.SetProxyPort(it.filter(Char::isDigit))) },
-                label = { Text(tr("Порт", "Port")) },
+                label = { Text(tr("Порт", "Port", "端口")) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -247,7 +271,7 @@ private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
             OutlinedTextField(
                 value = proxy.username,
                 onValueChange = { dispatch(AppIntent.SetProxyUsername(it)) },
-                label = { Text(tr("Логин", "Username")) },
+                label = { Text(tr("Логин", "Username", "用户名")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -255,7 +279,7 @@ private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
             OutlinedTextField(
                 value = proxy.password,
                 onValueChange = { dispatch(AppIntent.SetProxyPassword(it)) },
-                label = { Text(tr("Пароль", "Password")) },
+                label = { Text(tr("Пароль", "Password", "密码")) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -267,7 +291,7 @@ private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
                 shape = RoundedCornerShape(14.dp),
-            ) { Text(if (state.isBusy) tr("ПРОВЕРЯЮ…", "CHECKING…") else tr("ПРОВЕРИТЬ ПРОКСИ", "CHECK PROXY")) }
+            ) { Text(if (state.isBusy) tr("ПРОВЕРЯЮ…", "CHECKING…", "测试中…") else tr("ПРОВЕРИТЬ ПРОКСИ", "CHECK PROXY", "测试代理")) }
         }
         status?.let {
             Text(it, color = statusColor, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))

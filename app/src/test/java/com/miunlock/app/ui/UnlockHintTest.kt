@@ -15,7 +15,15 @@ class UnlockHintTest {
         assertNotNull(hint)
         assertTrue(hint!!.ru.contains("в год"))
         assertTrue(hint.en.contains("per year"))
+        assertTrue(hint.pick("zh").contains("每年"))
         assertNotNull(unlockHint(20030))
+    }
+
+    @Test
+    fun `китайская подсказка выбирается по коду языка zh`() {
+        val hint = unlockHint(20036)
+        assertNotNull(hint)
+        assertTrue(hint!!.pick("zh").contains("等待"))
     }
 
     @Test

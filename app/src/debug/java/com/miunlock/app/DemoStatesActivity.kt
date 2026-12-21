@@ -130,7 +130,7 @@ private fun demos(): List<Demo> = listOf(
             session = loggedIn,
             deviceLabel = "Xiaomi Redmi Note 8 Pro",
             product = "begonia",
-            status = Bilingual("Устройство подключено", "Device connected"),
+            status = Bilingual("Устройство подключено", "Device connected", "设备已连接"),
         ),
     ),
     Demo(
@@ -141,7 +141,7 @@ private fun demos(): List<Demo> = listOf(
             product = "begonia",
             running = true,
             step = UnlockStep.NONCE,
-            status = Bilingual("Запрашиваю nonce", "Requesting a nonce"),
+            status = Bilingual("Запрашиваю nonce", "Requesting a nonce", "正在请求 nonce"),
         ),
     ),
     Demo(
@@ -152,7 +152,7 @@ private fun demos(): List<Demo> = listOf(
             product = "begonia",
             running = true,
             step = UnlockStep.STAGE,
-            status = Bilingual("Передаю подпись в загрузчик", "Uploading the signature to the bootloader"),
+            status = Bilingual("Передаю подпись в загрузчик", "Uploading the signature to the bootloader", "正在将签名写入引导加载程序"),
         ),
     ),
     Demo(
@@ -203,7 +203,7 @@ private fun demos(): List<Demo> = listOf(
             deviceLabel = "Xiaomi Redmi Note 8 Pro",
             product = "begonia",
             step = UnlockStep.DONE,
-            status = Bilingual("Разблокировано", "Unlocked"),
+            status = Bilingual("Разблокировано", "Unlocked", "已解锁"),
         ),
     ),
     Demo(
@@ -213,7 +213,7 @@ private fun demos(): List<Demo> = listOf(
             deviceLabel = "Xiaomi Redmi Note 8 Pro",
             product = "begonia",
             step = UnlockStep.DONE,
-            status = Bilingual("Разблокировано", "Unlocked"),
+            status = Bilingual("Разблокировано", "Unlocked", "已解锁"),
         ),
     ),
 )
@@ -245,10 +245,27 @@ private fun DemoBar(
             modifier = Modifier.weight(1f),
         )
         Button(
-            onClick = { onLanguage(if (language == "ru") "en" else "ru") },
+            onClick = {
+                onLanguage(
+                    when (language) {
+                        "ru" -> "en"
+                        "en" -> "zh"
+                        else -> "ru"
+                    },
+                )
+            },
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
-        ) { Text(if (language == "ru") "EN" else "RU", fontSize = 12.sp) }
+        ) {
+            Text(
+                when (language) {
+                    "ru" -> "EN"
+                    "en" -> "中文"
+                    else -> "RU"
+                },
+                fontSize = 12.sp,
+            )
+        }
         Button(onClick = onNext, shape = RoundedCornerShape(10.dp)) { Text("▶") }
     }
 }

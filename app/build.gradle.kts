@@ -29,7 +29,7 @@ android {
         applicationId = "com.miunlock.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 73
+        versionCode = 74
         versionName = appVersionName
         vectorDrawables { useSupportLibrary = true }
         // ARM для телефонов и x86_64 для Chromebook (ARCVM). Переопределить

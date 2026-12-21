@@ -45,11 +45,12 @@ private fun ThanksCard() {
     // Переживает поворот экрана: раскрытый список не должен схлопываться.
     var open by rememberSaveable { mutableStateOf(false) }
     SketchCard {
-        SectionTitle("03", tr("ОТДЕЛЬНАЯ БЛАГОДАРНОСТЬ", "SPECIAL THANKS"))
+        SectionTitle("03", tr("ОТДЕЛЬНАЯ БЛАГОДАРНОСТЬ", "SPECIAL THANKS", "特别鸣谢"))
         Text(
             tr(
                 "Приложению помогли эти люди.",
                 "These people helped the app happen.",
+                "感谢以下人员对本应用的帮助。",
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -61,9 +62,9 @@ private fun ThanksCard() {
         ) {
             Text(
                 if (open) {
-                    tr("СКРЫТЬ", "HIDE")
+                    tr("СКРЫТЬ", "HIDE", "收起")
                 } else {
-                    tr("ПОКАЗАТЬ СПИСОК", "SHOW THE LIST")
+                    tr("ПОКАЗАТЬ СПИСОК", "SHOW THE LIST", "展开名单")
                 },
             )
         }
@@ -165,11 +166,12 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     SketchCard {
-                        SectionTitle("01", tr("ПОДАЧА ЗАЯВКИ", "UNLOCK APPLICATION"))
+                        SectionTitle("01", tr("ПОДАЧА ЗАЯВКИ", "UNLOCK APPLICATION", "申请解锁资格"))
                         Text(
                             tr(
                                 "Вход в Mi Account, проверка аккаунта и отправка заявки на разблокировку.",
                                 "Mi Account sign-in, account check and sending the unlock application.",
+                                "登录小米账号、检查账号状态并自动提交解锁申请。",
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -179,17 +181,18 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
                             shape = RoundedCornerShape(14.dp),
-                        ) { Text(tr("ПОДАТЬ ЗАЯВКУ", "SUBMIT APPLICATION")) }
+                        ) { Text(tr("ПОДАТЬ ЗАЯВКУ", "SUBMIT APPLICATION", "前往申请")) }
                     }
 
                     Spacer(Modifier.height(16.dp))
 
                     SketchCard {
-                        SectionTitle("02", tr("РАЗБЛОКИРОВКА ЗАГРУЗЧИКА", "BOOTLOADER UNLOCK"))
+                        SectionTitle("02", tr("РАЗБЛОКИРОВКА ЗАГРУЗЧИКА", "BOOTLOADER UNLOCK", "解锁 Bootloader"))
                         Text(
                             tr(
                                 "Разблокируйте телефон прямо с этого телефона: подключите его по OTG-кабелю. Компьютер не нужен.",
                                 "Unlock a phone right from this phone: connect it with an OTG cable. No computer needed.",
+                                "直接用本机解锁另一台手机：通过 OTG 数据线连接，无需电脑。",
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -198,7 +201,7 @@ fun HomeScreen(
                             onClick = onUnlock,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
-                        ) { Text(tr("ПЕРЕЙТИ К РАЗБЛОКИРОВКЕ", "GO TO UNLOCK")) }
+                        ) { Text(tr("ПЕРЕЙТИ К РАЗБЛОКИРОВКЕ", "GO TO UNLOCK", "前往解锁")) }
                     }
 
                     Spacer(Modifier.height(16.dp))
@@ -210,7 +213,7 @@ fun HomeScreen(
             DoodleDividerHorizontal(height = 16)
             Spacer(Modifier.height(6.dp))
             Text(
-                tr("версия $version", "version $version"),
+                tr("версия $version", "version $version", "版本 $version"),
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 fontSize = 12.sp,

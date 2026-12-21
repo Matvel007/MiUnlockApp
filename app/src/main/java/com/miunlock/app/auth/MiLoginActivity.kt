@@ -67,6 +67,7 @@ import com.miunlock.app.data.LogTag
 import com.miunlock.app.domain.Credentials
 import com.miunlock.app.service.QrLoginService
 import com.miunlock.app.unlock.UnlockApi
+import com.miunlock.app.ui.pickLang
 import com.miunlock.app.ui.theme.MiOrange
 import com.miunlock.app.ui.theme.MiUnlockTheme
 import kotlinx.coroutines.delay
@@ -105,7 +106,11 @@ class MiLoginActivity : ComponentActivity() {
         language = savedInstanceState?.getString("language") ?: intent.getStringExtra("language") ?: "ru"
         mode = savedInstanceState?.getString("mode") ?: intent.getStringExtra("mode") ?: MODE_APPLY
         account = savedInstanceState?.getString("account").orEmpty()
-        status = savedInstanceState?.getString("status") ?: t("Введите Xiaomi ID, email или телефон и пароль.", "Enter Xiaomi ID, email or phone and password.")
+        status = savedInstanceState?.getString("status") ?: t(
+            "Введите Xiaomi ID, email или телефон и пароль.",
+            "Enter Xiaomi ID, email or phone and password.",
+            "请输入小米 ID、邮箱或手机号及密码。",
+        )
         verificationMethods = savedInstanceState?.getStringArrayList("verificationMethods")?.toList().orEmpty()
         selectedMethod = savedInstanceState?.getString("selectedMethod")
         codeSent = savedInstanceState?.getBoolean("codeSent") ?: false
@@ -178,14 +183,18 @@ class MiLoginActivity : ComponentActivity() {
             return
         }
         if (account.isBlank() || password.isBlank()) {
-            status = t("Введите Xiaomi ID, email или телефон и пароль.", "Enter Xiaomi ID, email or phone and password.")
+            status = t(
+                "Введите Xiaomi ID, email или телефон и пароль.",
+                "Enter Xiaomi ID, email or phone and password.",
+                "请输入小米 ID、邮箱或手机号及密码。",
+            )
             return
         }
         lifecycleScope.launch {
             try {
                 working = true
                 retryMethod = null
-                status = t("Проверяю Xiaomi Account...", "Checking Xiaomi Account...")
+                status = t("Проверяю Xiaomi Account...", "Checking Xiaomi Account...", "正在验证小米账号...")
                 configureAuthProxy()
                 // В режиме разблокировки сессия заявки неприкосновенна: неудачный
                 // вход сюда не должен выкидывать человека из первого режима.
@@ -213,7 +222,7 @@ class MiLoginActivity : ComponentActivity() {
                 }
             } catch (e: Exception) {
                 DebugLog.error(LogTag.AUTH, "вход ${currentSid()}: ${e.message ?: e::class.simpleName}")
-                status = friendlyError(t("Ошибка входа", "Sign in error"), e)
+                status = friendlyError(t("Ошибка входа", "Sign in error", "登录失败"), e)
             } finally {
                 working = false
             }
@@ -222,7 +231,7 @@ class MiLoginActivity : ComponentActivity() {
 
     private suspend fun sendCode(method: String) {
         selectedMethod = method
-        status = t("Запрашиваю код Xiaomi...", "Requesting Xiaomi code...")
+        status = t("Запрашиваю код Xiaomi...", "Requesting Xiaomi code...", "正在请求小米验证码...")
         val result = auth.sendCode(method)
         val wait = result.optInt("retryAfter", 0)
         if (wait > 0) {
@@ -233,6 +242,7 @@ class MiLoginActivity : ComponentActivity() {
             status = t(
                 "Xiaomi не отправил код: слишком частые попытки. Подождите $wait с и нажмите «Получить код снова».",
                 "Xiaomi did not send the code: too many attempts. Wait $wait s and tap Send code again.",
+                "小米未发送验证码：操作过于频繁。请等待 $wait 秒后点击“重新获取验证码”。",
             )
             return
         }
@@ -242,11 +252,13 @@ class MiLoginActivity : ComponentActivity() {
             t(
                 "Код отправлен по SMS. Если SMS не пришла — Xiaomi может позвонить и продиктовать код голосом, проверьте блокировщик звонков. Введите код в поле под паролем и нажмите «Проверить код».",
                 "Code sent by SMS. If no SMS arrives, Xiaomi may call and read the code aloud — check your call blocker. Enter the code below the password and tap Verify code.",
+                "验证码已通过短信发送。如果未收到短信，小米可能会通过语音电话播报验证码，请检查骚扰拦截设置。请在密码下方输入验证码并点击“验证”。",
             )
         } else {
             t(
                 "Код отправлен на email. Введите его в поле под паролем и нажмите «Проверить код».",
                 "Code sent by email. Enter it below the password and tap Verify code.",
+                "验证码已发送至邮箱。请在密码下方输入验证码并点击“验证”。",
             )
         }
     }
@@ -275,13 +287,13 @@ class MiLoginActivity : ComponentActivity() {
     private fun verifyCode() {
         val method = selectedMethod ?: verificationMethods.singleOrNull()
         if (method == null || verificationCode.isBlank()) {
-            status = t("Сначала введите код подтверждения.", "Enter the verification code first.")
+            status = t("Сначала введите код подтверждения.", "Enter the verification code first.", "请先输入验证码。")
             return
         }
         lifecycleScope.launch {
             try {
                 working = true
-                status = t("Подтверждаю код Xiaomi...", "Verifying Xiaomi code...")
+                status = t("Подтверждаю код Xiaomi...", "Verifying Xiaomi code...", "正在核验小米验证码...")
                 val result = auth.verifyCode(method, verificationCode, currentSid())
                 if (result.needsVerification) {
                     verificationMethods = result.verificationMethods
@@ -297,7 +309,7 @@ class MiLoginActivity : ComponentActivity() {
                 }
             } catch (e: Exception) {
                 DebugLog.error(LogTag.AUTH, "проверка кода ${currentSid()}: ${e.message ?: e::class.simpleName}")
-                status = friendlyError(t("Код не принят", "Code was rejected"), e)
+                status = friendlyError(t("Код не принят", "Code was rejected", "验证码未通过"), e)
             } finally {
                 working = false
             }
@@ -308,7 +320,7 @@ class MiLoginActivity : ComponentActivity() {
     private fun currentSid(): String = if (mode == MODE_UNLOCK) SID_UNLOCK else SID_APPLY
 
     private suspend fun finishLogin() {
-        status = t("Получаю Mi Community token...", "Getting Mi Community token...")
+        status = t("Получаю Mi Community token...", "Getting Mi Community token...", "正在获取小米社区令牌...")
         if (mode == MODE_UNLOCK) {
             finishUnlockLogin()
             return
@@ -334,7 +346,7 @@ class MiLoginActivity : ComponentActivity() {
         )))
         DebugLog.add("Mi Community session saved")
         password = ""
-        Toast.makeText(this, t("Mi Community сессия получена", "Mi Community session obtained"), Toast.LENGTH_LONG).show()
+        Toast.makeText(this, t("Mi Community сессия получена", "Mi Community session obtained", "已获取小米社区会话"), Toast.LENGTH_LONG).show()
         setResult(RESULT_OK)
         finish()
     }
@@ -346,7 +358,7 @@ class MiLoginActivity : ComponentActivity() {
     private suspend fun finishUnlockLogin() {
         val login = auth.exchangeFull(SID_UNLOCK)
         if (login.ssecurity.isBlank() || login.userId.isBlank()) {
-            error(t("Сервер не выдал ssecurity", "Server did not provide ssecurity"))
+            error(t("Сервер не выдал ssecurity", "Server did not provide ssecurity", "服务器未返回 ssecurity"))
         }
         // Зона данных — из ответа самого аккаунта. Домен unlock.update.*
         // зависит от дата-центра, и запрос в чужой отклоняется сервером.
@@ -371,7 +383,7 @@ class MiLoginActivity : ComponentActivity() {
         )
         DebugLog.add("Разблокировка: сессия Mi Account получена")
         password = ""
-        Toast.makeText(this, t("Вход выполнен", "Signed in"), Toast.LENGTH_LONG).show()
+        Toast.makeText(this, t("Вход выполнен", "Signed in", "登录成功"), Toast.LENGTH_LONG).show()
         setResult(RESULT_OK)
         finish()
     }
@@ -396,8 +408,8 @@ class MiLoginActivity : ComponentActivity() {
                 qrMode = true
                 QrLoginService.start(
                     this@MiLoginActivity,
-                    t("Вход по QR-коду", "QR sign-in"),
-                    t("Ожидание входа Xiaomi по QR-коду", "Waiting for Xiaomi QR sign-in"),
+                    t("Вход по QR-коду", "QR sign-in", "扫码登录"),
+                    t("Ожидание входа Xiaomi по QR-коду", "Waiting for Xiaomi QR sign-in", "正在等待小米扫码登录"),
                 )
                 val proxy = configureAuthProxy()
                 // QR есть только в подаче: сервис разблокировки QR-сессию не
@@ -409,7 +421,7 @@ class MiLoginActivity : ComponentActivity() {
                 while (qrMode) {
                     try {
                         working = true
-                        qrStatus = t("Запрашиваю QR-код Xiaomi...", "Requesting Xiaomi QR code...")
+                        qrStatus = t("Запрашиваю QR-код Xiaomi...", "Requesting Xiaomi QR code...", "正在请求小米二维码...")
                         val qrData = auth.qrLogin(authData.value)
                         val png = auth.qrPng(qrData.loginUrl)
                         qrBitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
@@ -417,6 +429,7 @@ class MiLoginActivity : ComponentActivity() {
                         qrStatus = t(
                             "Отсканируйте QR-код через Xiaomi Account. Ожидаю подтверждение...",
                             "Scan the QR code with Xiaomi Account. Waiting for confirmation...",
+                            "请使用小米账号扫描二维码，正在等待确认...",
                         ).trim()
                         DebugLog.add("QR-код Xiaomi получен; long-poll timeout $timeoutSeconds с")
                         DebugLog.add("QR session cookies: ${qrData.cookieNames.joinToString().ifBlank { "none" }}")
@@ -428,7 +441,7 @@ class MiLoginActivity : ComponentActivity() {
                             if (!qrMode) return@launch
                             working = true
                             DebugLog.add("QR-вход подтвержден Xiaomi")
-                            qrStatus = t("QR отсканирован! Получаю токен...", "QR scanned! Getting token...")
+                            qrStatus = t("QR отсканирован! Получаю токен...", "QR scanned! Getting token...", "已扫描二维码！正在获取令牌...")
                             qrMode = false
                             DebugLog.add("QR: получаю сессию сервиса $SID_APPLY")
                             // qrMode уже снят, поэтому общий catch ниже ошибку
@@ -437,7 +450,7 @@ class MiLoginActivity : ComponentActivity() {
                                 finishLogin()
                             } catch (e: Exception) {
                                 DebugLog.error(LogTag.AUTH, "QR: сессия $SID_APPLY не получена: ${e.message ?: e::class.simpleName}")
-                                qrStatus = friendlyError(t("Ошибка входа", "Sign in error"), e)
+                                qrStatus = friendlyError(t("Ошибка входа", "Sign in error", "登录失败"), e)
                                 status = qrStatus
                             }
                             return@launch
@@ -449,14 +462,14 @@ class MiLoginActivity : ComponentActivity() {
                     } catch (e: Exception) {
                         if (!qrMode) return@launch
                         DebugLog.add("QR long-poll ошибка: ${e.message ?: e::class.simpleName ?: "ошибка"}")
-                        qrStatus = friendlyError(t("Ошибка QR", "QR error"), e)
+                        qrStatus = friendlyError(t("Ошибка QR", "QR error", "二维码登录错误"), e)
                         qrMode = false
                         return@launch
                     }
                 }
             } catch (e: Exception) {
                 qrMode = false
-                qrStatus = friendlyError(t("Ошибка QR", "QR error"), e)
+                qrStatus = friendlyError(t("Ошибка QR", "QR error", "二维码登录错误"), e)
             } finally {
                 working = false
                 if (!qrMode) QrLoginService.stop(this@MiLoginActivity)
@@ -474,12 +487,15 @@ class MiLoginActivity : ComponentActivity() {
     private fun friendlyError(prefix: String, error: Exception): String {
         val message = error.message.orEmpty()
         return if (message.contains("Unable to resolve host", ignoreCase = true)) {
-            if (language == "en") "$prefix: no DNS connection to account.xiaomi.com. Check the internet and retry."
-            else "$prefix: нет DNS-соединения с account.xiaomi.com. Проверьте интернет и повторите."
+            t(
+                "$prefix: нет DNS-соединения с account.xiaomi.com. Проверьте интернет и повторите.",
+                "$prefix: no DNS connection to account.xiaomi.com. Check the internet and retry.",
+                "$prefix: 无法连接到 account.xiaomi.com（DNS 解析失败），请检查网络后重试。",
+            )
         } else "$prefix: $message"
     }
 
-    private fun t(ru: String, en: String) = if (language == "en") en else ru
+    private fun t(ru: String, en: String, zh: String = en) = pickLang(language, ru, en, zh)
 
     /**
      * Коды кончились. В подаче остаётся QR, в разблокировке его нет —
@@ -490,11 +506,13 @@ class MiLoginActivity : ComponentActivity() {
             t(
                 "Коды на этом аккаунте закончились и на почте, и на SMS — Xiaomi их не отправит. Подождите сутки или войдите под другим аккаунтом.",
                 "Codes are used up for both email and SMS on this account — Xiaomi will not send them. Wait a day or sign in with another account.",
+                "该账号的邮箱和短信验证码次数均已用尽，小米暂时不会发送新验证码。请等待 24 小时或更换其他账号登录。",
             )
         } else {
             t(
                 "Коды на этом аккаунте закончились и на почте, и на SMS — Xiaomi их не отправит. Войдите через QR (аккаунт уже открыт на другом устройстве) или под другим аккаунтом.",
                 "Codes are used up for both email and SMS on this account — Xiaomi will not send them. Sign in via QR (the account is already open on another device) or use another account.",
+                "该账号的邮箱和短信验证码次数均已用尽，小米暂时不会发送新验证码。请使用扫码登录（需在另一台已登录设备上扫描）或更换其他账号。",
             )
         }
 
@@ -543,17 +561,25 @@ private fun LoginScreen(
         ) {
             item {
                 LoginCard {
-                    SectionTitle("01", if (language == "en") "ACCOUNT DETAILS" else "ДАННЫЕ АККАУНТА")
-                    Text(if (language == "en") "Use Xiaomi ID, email or phone. The password stays in memory only until this window is closed." else "Используйте Xiaomi ID, email или номер телефона. Пароль хранится только в памяти до закрытия окна.", color = MaterialTheme.colorScheme.secondary)
+                    SectionTitle("01", pickLang(language, "ДАННЫЕ АККАУНТА", "ACCOUNT DETAILS", "账号信息"))
+                    Text(
+                        pickLang(
+                            language,
+                            "Используйте Xiaomi ID, email или номер телефона. Пароль хранится только в памяти до закрытия окна.",
+                            "Use Xiaomi ID, email or phone. The password stays in memory only until this window is closed.",
+                            "请使用小米 ID、邮箱或手机号登录。密码仅在当前窗口打开期间保留在内存中，不会保存。",
+                        ),
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(account, onAccountChange, label = { Text(if (language == "en") "Xiaomi ID / email / phone" else "Xiaomi ID / email / телефон") }, singleLine = true, enabled = !working, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                    OutlinedTextField(account, onAccountChange, label = { Text(pickLang(language, "Xiaomi ID / email / телефон", "Xiaomi ID / email / phone", "小米 ID / 邮箱 / 手机号")) }, singleLine = true, enabled = !working, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                     Spacer(Modifier.height(8.dp))
                     // Глазик: показать пароль, пока человек его набирает и сверяет.
                     var showPassword by rememberSaveable { mutableStateOf(false) }
                     OutlinedTextField(
                         password,
                         onPasswordChange,
-                        label = { Text(if (language == "en") "Password" else "Пароль") },
+                        label = { Text(pickLang(language, "Пароль", "Password", "密码")) },
                         singleLine = true,
                         enabled = !working,
                         visualTransformation = if (showPassword) {
@@ -567,10 +593,10 @@ private fun LoginScreen(
                                     painterResource(
                                         if (showPassword) R.drawable.ic_eye_off else R.drawable.ic_eye,
                                     ),
-                                    contentDescription = if (language == "en") {
-                                        if (showPassword) "Hide password" else "Show password"
+                                    contentDescription = if (showPassword) {
+                                        pickLang(language, "Скрыть пароль", "Hide password", "隐藏密码")
                                     } else {
-                                        if (showPassword) "Скрыть пароль" else "Показать пароль"
+                                        pickLang(language, "Показать пароль", "Show password", "显示密码")
                                     },
                                     tint = MaterialTheme.colorScheme.secondary,
                                 )
@@ -581,16 +607,18 @@ private fun LoginScreen(
                     )
                     if (codeSent) {
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(code, onCodeChange, label = { Text(if (language == "en") "Verification code" else "Код подтверждения") }, singleLine = true, enabled = !working, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                        OutlinedTextField(code, onCodeChange, label = { Text(pickLang(language, "Код подтверждения", "Verification code", "验证码")) }, singleLine = true, enabled = !working, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                     }
                     Spacer(Modifier.height(12.dp))
                     Button(onLogin, Modifier.fillMaxWidth(), enabled = !working, colors = ButtonDefaults.buttonColors(containerColor = MiOrange), shape = RoundedCornerShape(14.dp)) {
                         Text(
                             if (working) {
-                                if (language == "en") "PROCESSING..." else "ОБРАБОТКА..."
+                                pickLang(language, "ОБРАБОТКА...", "PROCESSING...", "处理中...")
                             } else if (codeSent) {
-                                if (language == "en") "VERIFY CODE" else "ПРОВЕРИТЬ КОД"
-                            } else if (language == "en") "SIGN IN" else "ВОЙТИ"
+                                pickLang(language, "ПРОВЕРИТЬ КОД", "VERIFY CODE", "验证")
+                            } else {
+                                pickLang(language, "ВОЙТИ", "SIGN IN", "登录")
+                            }
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -598,13 +626,13 @@ private fun LoginScreen(
                     // можно было повторить отправку, не вводя пароль заново.
                     if (canResend) {
                         OutlinedButton(onResend, Modifier.fillMaxWidth(), enabled = !working, shape = RoundedCornerShape(14.dp)) {
-                            Text(if (language == "en") "SEND CODE AGAIN" else "ПОЛУЧИТЬ КОД СНОВА")
+                            Text(pickLang(language, "ПОЛУЧИТЬ КОД СНОВА", "SEND CODE AGAIN", "重新获取验证码"))
                         }
                         Spacer(Modifier.height(8.dp))
                     }
                     if (showQr) {
                         OutlinedButton(onQr, Modifier.fillMaxWidth(), enabled = !working, shape = RoundedCornerShape(14.dp)) {
-                            Text(if (language == "en") "SIGN IN VIA QR" else "ВОЙТИ ЧЕРЕЗ QR")
+                            Text(pickLang(language, "ВОЙТИ ЧЕРЕЗ QR", "SIGN IN VIA QR", "扫码登录"))
                         }
                         Spacer(Modifier.height(8.dp))
                     }
@@ -612,17 +640,18 @@ private fun LoginScreen(
                     Spacer(Modifier.height(8.dp))
                     // Человеку нужно знать заранее, куда придёт код, чтобы не ждать SMS.
                     Text(
-                        if (language == "en") {
-                            "The code goes to your email first. If email is unavailable, Xiaomi sends it to your phone number instead."
-                        } else {
-                            "Код приходит на почту. Если почта недоступна — Xiaomi отправит его на номер телефона."
-                        },
+                        pickLang(
+                            language,
+                            "Код приходит на почту. Если почта недоступна — Xiaomi отправит его на номер телефона.",
+                            "The code goes to your email first. If email is unavailable, Xiaomi sends it to your phone number instead.",
+                            "验证码将优先发送至绑定邮箱；若邮箱不可用，小米会改为发送至绑定手机号。",
+                        ),
                         color = MaterialTheme.colorScheme.secondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
-            item { OutlinedButton(onClose, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(if (language == "en") "CLOSE" else "ЗАКРЫТЬ") } }
+            item { OutlinedButton(onClose, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(pickLang(language, "ЗАКРЫТЬ", "CLOSE", "关闭")) } }
         }
     }
 }
@@ -644,7 +673,7 @@ private fun QrLoginScreen(
         ) {
             LoginCard {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    SectionTitle("01", if (language == "en") "QR LOGIN" else "QR-ВХОД")
+                    SectionTitle("01", pickLang(language, "QR-ВХОД", "QR LOGIN", "扫码登录"))
                     bitmap?.let {
                         Image(it.asImageBitmap(), contentDescription = "QR", modifier = Modifier.size(280.dp))
                         Spacer(Modifier.height(16.dp))
@@ -653,7 +682,7 @@ private fun QrLoginScreen(
                 }
             }
             OutlinedButton(onCancel, Modifier.fillMaxWidth(), enabled = !working, shape = RoundedCornerShape(14.dp)) {
-                Text(if (language == "en") "CANCEL" else "ОТМЕНА")
+                Text(pickLang(language, "ОТМЕНА", "CANCEL", "取消"))
             }
         }
     }
