@@ -562,14 +562,6 @@ private fun UnlockSettingsScreen(
                             ),
                         ) { Text("🇨🇳", fontSize = 22.sp) }
                     }
-                    if (language == "zh") {
-                        Text(
-                            "注：简体中文界面由机器翻译生成，部分表述可能不够准确。",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
                 }
             }
             item {

@@ -164,14 +164,6 @@ fun SettingsScreen(
                             colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "zh") MiOrangeSoft else Color.Transparent),
                         ) { Text("🇨🇳", fontSize = 22.sp) }
                     }
-                    if (state.settings.language == "zh") {
-                        Text(
-                            "注：简体中文界面由机器翻译生成，部分表述可能不够准确。",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
                 }
             }
             item { SettingsCard(state, dispatch, onBatterySettings, onNotificationSettings) }
