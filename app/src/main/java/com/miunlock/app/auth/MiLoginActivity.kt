@@ -34,45 +34,46 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.lifecycleScope
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.miunlock.app.MiUnlockApp
 import com.miunlock.app.R
 import com.miunlock.app.data.DebugLog
 import com.miunlock.app.data.LogLevel
 import com.miunlock.app.data.LogTag
 import com.miunlock.app.domain.Credentials
+import com.miunlock.app.domain.defaultLanguage
 import com.miunlock.app.service.QrLoginService
-import com.miunlock.app.unlock.UnlockApi
 import com.miunlock.app.ui.pickLang
 import com.miunlock.app.ui.theme.MiOrange
 import com.miunlock.app.ui.theme.MiUnlockTheme
+import com.miunlock.app.unlock.UnlockApi
+import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class MiLoginActivity : ComponentActivity() {
     private val auth by lazy { PythonMiAuth(this) }
@@ -103,7 +104,7 @@ class MiLoginActivity : ComponentActivity() {
             }
         }
         hideStatusBars()
-        language = savedInstanceState?.getString("language") ?: intent.getStringExtra("language") ?: "ru"
+        language = savedInstanceState?.getString("language") ?: intent.getStringExtra("language") ?: defaultLanguage()
         mode = savedInstanceState?.getString("mode") ?: intent.getStringExtra("mode") ?: MODE_APPLY
         account = savedInstanceState?.getString("account").orEmpty()
         status = savedInstanceState?.getString("status") ?: t(

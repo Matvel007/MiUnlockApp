@@ -64,6 +64,52 @@
 - Процессоры **x86_64** (64 бита): Chromebook (ARCVM), устройства и эмуляторы на Intel/AMD (32-битный x86 не поддерживается).
 - Для режима разблокировки нужен USB-host (OTG): целевой телефон подключается к этому же телефону.
 
+### USB внутри Waydroid (x86_64)
+
+Waydroid-контейнер не видит USB-устройства, пока их не пробросят внутрь. Чтобы второй режим (разблокировка по fastboot) видел подключённый телефон:
+
+1. Объявить USB-host внутри Android:
+
+```sh
+sudo mkdir -p /var/lib/waydroid/host-permissions /var/lib/waydroid/overlay/vendor/etc/permissions
+printf '%s\n' \
+  '<?xml version="1.0" encoding="utf-8"?>' \
+  '<permissions>' \
+  '    <feature name="android.hardware.usb.host" />' \
+  '</permissions>' \
+  | sudo tee /var/lib/waydroid/host-permissions/android.hardware.usb.host.xml \
+               /var/lib/waydroid/overlay/vendor/etc/permissions/android.hardware.usb.host.xml >/dev/null
+```
+
+2. Пробросить узлы USB в LXC-контейнер:
+
+```sh
+grep -q '/dev/bus/usb' /var/lib/waydroid/lxc/waydroid/config_nodes ||
+  echo 'lxc.mount.entry = /dev/bus/usb dev/bus/usb none rbind,create=dir,optional 0 0' \
+    | sudo tee -a /var/lib/waydroid/lxc/waydroid/config_nodes >/dev/null
+```
+
+3. Разрешить доступ к fastboot-устройствам (Google 18d1, Xiaomi 2717, Qualcomm 05c6, MediaTek 0e8d):
+
+```sh
+printf '%s\n' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", MODE="0666"' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="2717", MODE="0666"' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", MODE="0666"' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", MODE="0666"' \
+  | sudo tee /etc/udev/rules.d/51-android-fastboot.rules >/dev/null
+sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb
+```
+
+4. Перезапустить Waydroid:
+
+```sh
+waydroid session stop
+sudo systemctl restart waydroid-container
+```
+
+На Chromebook (ARCVM) USB пробрасывает сама ChromeOS, и поведение зависит от версии ChromeOS и модели — это не проверялось; рецепт выше относится к Waydroid на обычном Linux-ноутбуке.
+
 ## На что могут ругаться прошивки
 
 Приложение не из магазина, поэтому MIUI, HyperOS и realme могут показывать предупреждения. Все они про установку и работу в фоне, а не про данные.

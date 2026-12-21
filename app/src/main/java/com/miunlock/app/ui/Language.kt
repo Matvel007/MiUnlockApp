@@ -2,8 +2,9 @@ package com.miunlock.app.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.miunlock.app.domain.defaultLanguage
 
-val LocalLanguage = staticCompositionLocalOf { "ru" }
+val LocalLanguage = staticCompositionLocalOf { defaultLanguage() }
 
 fun pickLang(language: String, ru: String, en: String, zh: String = en): String = when (language) {
     "en" -> en

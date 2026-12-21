@@ -64,6 +64,52 @@ Application mode:
 - **x86_64** processors (64-bit): Chromebooks (ARCVM), Intel/AMD devices and emulators (32-bit x86 is not supported).
 - Unlock mode needs USB host (OTG): the target phone is connected to this phone.
 
+### USB inside Waydroid (x86_64)
+
+The Waydroid container does not see USB devices until they are passed through. To let unlock mode (fastboot) see a connected phone:
+
+1. Declare USB host inside Android:
+
+```sh
+sudo mkdir -p /var/lib/waydroid/host-permissions /var/lib/waydroid/overlay/vendor/etc/permissions
+printf '%s\n' \
+  '<?xml version="1.0" encoding="utf-8"?>' \
+  '<permissions>' \
+  '    <feature name="android.hardware.usb.host" />' \
+  '</permissions>' \
+  | sudo tee /var/lib/waydroid/host-permissions/android.hardware.usb.host.xml \
+               /var/lib/waydroid/overlay/vendor/etc/permissions/android.hardware.usb.host.xml >/dev/null
+```
+
+2. Bind the USB nodes into the LXC container:
+
+```sh
+grep -q '/dev/bus/usb' /var/lib/waydroid/lxc/waydroid/config_nodes ||
+  echo 'lxc.mount.entry = /dev/bus/usb dev/bus/usb none rbind,create=dir,optional 0 0' \
+    | sudo tee -a /var/lib/waydroid/lxc/waydroid/config_nodes >/dev/null
+```
+
+3. Allow fastboot devices (Google 18d1, Xiaomi 2717, Qualcomm 05c6, MediaTek 0e8d):
+
+```sh
+printf '%s\n' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", MODE="0666"' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="2717", MODE="0666"' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="05c6", MODE="0666"' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", MODE="0666"' \
+  | sudo tee /etc/udev/rules.d/51-android-fastboot.rules >/dev/null
+sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb
+```
+
+4. Restart Waydroid:
+
+```sh
+waydroid session stop
+sudo systemctl restart waydroid-container
+```
+
+On Chromebook (ARCVM) USB passthrough is handled by ChromeOS itself and depends on the ChromeOS version and model — this has not been tested; the recipe above is for Waydroid on a regular Linux laptop.
+
 ## What The Firmware May Warn About
 
 The app is not distributed through an app store, so MIUI, HyperOS and realme may show warnings. All of them are about installing and background work, not about your data.

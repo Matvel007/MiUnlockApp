@@ -14,17 +14,22 @@ import androidx.core.content.ContextCompat
 import com.miunlock.app.MainActivity
 import com.miunlock.app.MiUnlockApp
 import com.miunlock.app.R
+import com.miunlock.app.data.AuthDump
+import com.miunlock.app.data.DebugLog
 import com.miunlock.app.domain.ApplyResult
 import com.miunlock.app.domain.RunPhase
 import com.miunlock.app.domain.ServiceSnapshot
-import com.miunlock.app.data.AuthDump
-import com.miunlock.app.data.DebugLog
 import com.miunlock.app.domain.UserSettings
+import com.miunlock.app.domain.defaultLanguage
 import com.miunlock.app.ui.pickLang
 import com.miunlock.app.unlock.AccountStatus
-import com.miunlock.app.ui.pickLang
 import com.miunlock.app.unlock.AccountStatusChecker
 import com.miunlock.app.unlock.UnlockApi
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,11 +43,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 class UnlockService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -51,7 +51,7 @@ class UnlockService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var vibrationEnabled: Boolean = true
     private var statusNotificationsEnabled: Boolean = true
-    private var language: String = "ru"
+    private var language: String = defaultLanguage()
     private var resultShown = false
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
 
