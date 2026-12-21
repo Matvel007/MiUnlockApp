@@ -5,7 +5,7 @@
 **A companion for applying to unlock a Xiaomi bootloader and for unlocking it straight from a phone.**
 
 [![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-ff6900)](README_RU.md)
-[![Version](https://img.shields.io/badge/version-1.4.1-ff6900)](https://github.com/Matvel007/MiUnlockApp/releases)
+[![Version](https://img.shields.io/badge/version-1.5-ff6900)](https://github.com/Matvel007/MiUnlockApp/releases)
 
 </div>
 
@@ -46,7 +46,7 @@ Application mode:
 - Detailed log of every step with a “Copy full log” button — if something fails, the whole log is one tap away.
 - Switch between Russian and English in the settings of either mode.
 - Keep account details on the device only.
-- Run on both 64-bit (arm64-v8a) and 32-bit (armeabi-v7a) ARM devices.
+- Run on both 64-bit (arm64-v8a) and 32-bit (armeabi-v7a) ARM devices, as well as x86_64 (Chromebooks, emulators).
 
 ## Install
 
@@ -58,7 +58,7 @@ Application mode:
 
 - Android 8.0 (API 26) or newer.
 - ARM processors: **arm64-v8a** (ARMv8, 64-bit) and **armeabi-v7a** (ARMv7, 32-bit).
-- x86/x86_64 phones are not supported: the APK ships only ARM native libraries.
+- **x86_64** processors (64-bit): Chromebooks (ARCVM), Intel/AMD devices and emulators (32-bit x86 is not supported).
 - Unlock mode needs USB host (OTG): the target phone is connected to this phone.
 
 ## What The Firmware May Warn About

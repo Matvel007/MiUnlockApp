@@ -7,7 +7,7 @@ plugins {
 
 import java.util.Properties
 
-val appVersionName = "1.4.1"
+val appVersionName = "1.5"
 
 val releaseProperties = Properties()
 val releasePropertiesFile = rootProject.file("key/release.properties")
@@ -29,14 +29,14 @@ android {
         applicationId = "com.miunlock.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 71
+        versionCode = 72
         versionName = appVersionName
         vectorDrawables { useSupportLibrary = true }
-        // Основная сборка — только ARM. Для отладки на эмуляторе ABI можно
-        // переопределить: -PabiFilters=x86_64
+        // ARM для телефонов и x86_64 для Chromebook (ARCVM). Переопределить
+        // список можно через -PabiFilters=arm64-v8a
         val abis = (project.findProperty("abiFilters") as String?)
             ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
-            ?: listOf("arm64-v8a", "armeabi-v7a")
+            ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         ndk { abiFilters += abis }
     }
 
