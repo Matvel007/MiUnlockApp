@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -136,7 +137,14 @@ fun HomeScreen(
         color = MaterialTheme.colorScheme.background,
     ) {
         PaperBackground()
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 20.dp)) {
+        // При рисунке от края до края трёхкнопочная панель навигации (телефоны,
+        // Waydroid, Chromebook) ложится поверх низа окна и закрывает строку версии.
+        Column(
+            Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .padding(horizontal = 18.dp, vertical = 20.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("MiUnlockApp", style = MaterialTheme.typography.displaySmall)
                 Spacer(Modifier.weight(1f))
