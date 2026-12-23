@@ -5,8 +5,9 @@
 **A companion for applying to unlock a Xiaomi bootloader and for unlocking it straight from a phone.**
 
 [![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-ff6900)](README_RU.md)
+[![Українська](https://img.shields.io/badge/README-%D0%A3%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-ff6900)](README_UK.md)
 [![简体中文](https://img.shields.io/badge/README-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-ff6900)](README_ZH.md)
-[![Version](https://img.shields.io/badge/version-1.5-ff6900)](https://github.com/Matvel007/MiUnlockApp/releases)
+[![Version](https://img.shields.io/badge/version-1.6-ff6900)](https://github.com/Matvel007/MiUnlockApp/releases)
 
 </div>
 
@@ -20,7 +21,7 @@
 <div align="center">
   <img src="Screenshots/Mode%20selection.png" width="160" alt="Mode selection">
   <img src="Screenshots/Bootloader%20unlock.png" width="160" alt="Bootloader unlock">
-  <img src="Screenshots/main.jpg" width="160" alt="Application mode">
+  <img src="Screenshots/Application%20screen.jpg" width="160" alt="Application screen">
   <img src="Screenshots/settings.jpg" width="160" alt="Settings screen">
 </div>
 
@@ -40,13 +41,15 @@ Application mode:
 
 - Sign in with a Xiaomi Account directly in the app; QR sign-in for the request mode, code sign-in for the unlock mode.
 - Check whether the account is ready for an unlock application.
-- Measure Xiaomi API response time during the check and automatically set a recommended request advance.
+- Advance mode: **Auto** measures RTT on Start and refreshes before midnight; **Manual** uses the slider value.
+- Two calculation formulas to choose from: **Old** — the previous working algorithm, with a caveat (may submit before midnight Beijing time); **New** — more precise, arrives after midnight.
 - Wait for the right time and send the application automatically.
 - Optionally route Xiaomi Account sign-in, API checks, and the application request through an HTTP proxy.
 - Stay active in the background with the screen off.
 - Show a live status in notifications, including a stop button.
 - Detailed log of every step with a “Copy full log” button — if something fails, the whole log is one tap away.
-- Switch between Russian, English and Chinese in the settings of either mode.
+- Switch between Russian, English, Ukrainian and Chinese in the settings of either mode.
+- Updated interface with a layout that adapts to large screens.
 - Keep account details on the device only.
 - Run on both 64-bit (arm64-v8a) and 32-bit (armeabi-v7a) ARM devices, as well as x86_64 (Chromebooks, emulators).
 
@@ -153,10 +156,16 @@ account-and-device pair is unique, so a link made on another phone does not coun
 2. Tap **Disable battery optimization** and allow it.
 3. On Xiaomi phones, also allow Autostart and set battery use to **No restrictions**.
 4. Return to the main screen and sign in to your Xiaomi Account.
-5. Tap **Check** to see the account status.
-6. Optionally configure and test an HTTP proxy in **Settings** before the check.
-7. Tap **Start** when the account is ready.
-8. The app keeps working in the background. The notification shows its current status and lets you stop it at any time.
+5. Tap **Check** to see the account status; in Auto mode it also shows a preview of the advance.
+6. In **Precise start**, choose **Auto** or **Manual** and the **Old** / **New** formula. Auto recalculates the advance on Start and again before midnight; Manual uses the slider value.
+7. Optionally configure and test an HTTP proxy in **Settings** before the check.
+8. Tap **Start** when the account is ready.
+9. The app keeps working in the background. The notification shows its current status and lets you stop it at any time.
+
+Advance formulas:
+
+- **Old** — the previous algorithm (`RTT / 2 + spread + margin`). Kept as a working option, but it may submit before midnight Beijing time.
+- **New** — fastest RTT (`fastest RTT / 2 − margin`). More precise on a fast connection: the application arrives after midnight Beijing time.
 
 ## Important
 
