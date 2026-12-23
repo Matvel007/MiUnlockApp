@@ -147,18 +147,35 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
         proxy: ProxySettings,
         formula: TimingFormula,
     ): ConnectionCheck = withContext(Dispatchers.IO) {
-        require(proxy.isValid) { "Укажите корректные адрес и порт прокси" }
         // Первый запрос открывает соединение; дальше RTT меряем по открытому.
         val state = checkState(credentials, proxy)
+        val delay = measureDelay(proxy, formula)
+        ConnectionCheck(
+            state = state,
+            recommendedDelayMs = delay.recommendedDelayMs,
+            averageRttMs = delay.averageRttMs,
+            samplesMs = delay.samplesMs,
+        )
+    }
+
+    /**
+     * Семь замеров RTT по уже открытому соединению и расчёт смещения выбранной
+     * формулой. Нужен и экрану («Проверить»), и фоновой подаче в авто-режиме.
+     */
+    suspend fun measureDelay(
+        proxy: ProxySettings,
+        formula: TimingFormula,
+        pingTimeoutMs: Long = 15_000,
+    ): DelayCheck = withContext(Dispatchers.IO) {
+        require(proxy.isValid) { "Укажите корректные адрес и порт прокси" }
         val samples = List(CHECK_SAMPLES) { index ->
             val started = SystemClock.elapsedRealtimeNanos()
-            ping(proxy, timeoutMs = 15_000)
+            ping(proxy, timeoutMs = pingTimeoutMs)
             val rtt = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
             DebugLog.add("RTT ${index + 1}/$CHECK_SAMPLES: ${rtt.toInt()} мс")
             rtt
         }
-        ConnectionCheck(
-            state = state,
+        DelayCheck(
             recommendedDelayMs = recommendedDelay(samples, formula),
             averageRttMs = samples.average().toInt(),
             samplesMs = samples.map { it.toInt() },
@@ -360,6 +377,12 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
 
 data class ConnectionCheck(
     val state: StateResult,
+    val recommendedDelayMs: Int,
+    val averageRttMs: Int,
+    val samplesMs: List<Int>,
+)
+
+data class DelayCheck(
     val recommendedDelayMs: Int,
     val averageRttMs: Int,
     val samplesMs: List<Int>,

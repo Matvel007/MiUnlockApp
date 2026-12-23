@@ -450,6 +450,10 @@ fun localizedDebugMessage(message: String, language: String): String {
             message.startsWith("Ошибка проверки: ") -> "检查错误：${message.removePrefix("Ошибка проверки: ")}"
             message == "Xiaomi state request через HTTP proxy" -> "通过 HTTP 代理请求小米账号状态"
             message == "Xiaomi state request через без прокси" -> "直连请求小米账号状态（无代理）"
+            message.startsWith("Авто-смещение") -> message
+                .replace("Авто-смещение", "自动提前量")
+                .replace("не посчитано — беру сохранённое", "未计算 — использую сохранённое")
+                .replace("мс", "ms")
             message.startsWith("Смещение: ") -> message
                 .replace("Смещение", "提前量")
                 .replace("быстрый RTT / 2 − запас", "最短 RTT / 2 − 余量")
@@ -480,6 +484,9 @@ fun localizedDebugMessage(message: String, language: String): String {
             message.startsWith("Ошибка проверки: ") -> "Помилка перевірки: ${message.removePrefix("Ошибка проверки: ")}"
             message == "Xiaomi state request через HTTP proxy" -> "Запит стану Xiaomi через HTTP проксі"
             message == "Xiaomi state request через без прокси" -> "Запит стану Xiaomi без проксі"
+            message.startsWith("Авто-смещение") -> message
+                .replace("Авто-смещение", "Авто-випередження")
+                .replace("не посчитано — беру сохранённое", "не розраховано — беру збережене")
             message.startsWith("Смещение: ") -> message
                 .replace("Смещение", "Випередження")
                 .replace("быстрый RTT / 2 − запас", "швидкий RTT / 2 − запас")
@@ -512,6 +519,10 @@ fun localizedDebugMessage(message: String, language: String): String {
         message.startsWith("Ошибка проверки: ") -> "Check error: ${message.removePrefix("Ошибка проверки: ")}"
         message == "Xiaomi state request через HTTP proxy" -> "Xiaomi state request through HTTP proxy"
         message == "Xiaomi state request через без прокси" -> "Xiaomi state request without proxy"
+        message.startsWith("Авто-смещение") -> message
+            .replace("Авто-смещение", "Auto advance")
+            .replace("не посчитано — беру сохранённое", "not calculated — using saved")
+            .replace("мс", "ms")
         message.startsWith("Смещение: ") -> message
             .replace("Смещение", "Advance")
             .replace("быстрый RTT / 2 − запас", "fastest RTT / 2 − margin")

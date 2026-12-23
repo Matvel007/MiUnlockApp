@@ -33,6 +33,8 @@ data class UserSettings(
     val credentials: Credentials = Credentials(),
     val delayMs: Int = SubmitTiming.LEGACY_DEFAULT_ADVANCE_MS,
     val timingFormula: TimingFormula = TimingFormula.LEGACY,
+    /** Авто: смещение считается по RTT при старте подачи. */
+    val autoAdvance: Boolean = true,
     val proxyType: ProxyType = ProxyType.NONE,
     val httpProxy: ProxySettings = ProxySettings(type = ProxyType.HTTP),
     val autoResume: Boolean = false,
@@ -108,6 +110,7 @@ sealed interface AppIntent {
     data class SetDeviceId(val value: String) : AppIntent
     data class SetDelay(val value: Int) : AppIntent
     data class SetTimingFormula(val value: TimingFormula) : AppIntent
+    data class SetAutoAdvance(val value: Boolean) : AppIntent
     data class SetProxyType(val value: ProxyType) : AppIntent
     data class SetProxyHost(val value: String) : AppIntent
     data class SetProxyPort(val value: String) : AppIntent

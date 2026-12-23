@@ -396,88 +396,134 @@ private fun SchedulerCard(state: AppState, dispatch: (AppIntent) -> Unit) {
     val running = state.snapshot.phase in setOf(RunPhase.CHECKING, RunPhase.WAITING, RunPhase.WARMING, RunPhase.SENDING)
     var formulaHelpExpanded by rememberSaveable { mutableStateOf(false) }
     val formula = state.settings.timingFormula
+    val autoAdvance = state.settings.autoAdvance
     SketchCard {
         SectionTitle("01", tr("ТОЧНЫЙ ЗАПУСК", "PRECISE START", "准时发送"))
-        Text("${tr("Опережение", "Advance", "提前量")}: ${state.settings.delayMs} ms", fontWeight = FontWeight.Bold)
-        Slider(
-            value = state.settings.delayMs.toFloat(),
-            onValueChange = { dispatch(AppIntent.SetDelay((it / 50).roundToInt() * 50)) },
-            valueRange = 0f..3000f,
-            steps = 59,
-            enabled = !running,
-        )
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                tr("Формула", "Formula", "公式"),
+                tr("Смещение", "Advance", "提前量"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
             FormulaOption(
-                label = tr("Старая", "Old", "旧版"),
-                selected = formula == TimingFormula.LEGACY,
+                label = tr("Авто", "Auto", "自动"),
+                selected = autoAdvance,
                 enabled = !running,
-            ) { dispatch(AppIntent.SetTimingFormula(TimingFormula.LEGACY)) }
+            ) { dispatch(AppIntent.SetAutoAdvance(true)) }
             FormulaOption(
-                label = tr("Новая", "New", "新版"),
-                selected = formula == TimingFormula.NEW,
+                label = tr("Вручную", "Manual", "手动"),
+                selected = !autoAdvance,
                 enabled = !running,
-            ) { dispatch(AppIntent.SetTimingFormula(TimingFormula.NEW)) }
+            ) { dispatch(AppIntent.SetAutoAdvance(false)) }
         }
-        Row(
-            Modifier.fillMaxWidth().clickable { formulaHelpExpanded = !formulaHelpExpanded }.padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (autoAdvance) {
             Text(
-                tr("Как считается", "How it works", "如何计算"),
-                color = MiOrange,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f),
+                tr(
+                    "Рассчитается автоматически при запуске",
+                    "Calculated automatically on Start",
+                    "启动时自动计算",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
             )
-            Text(if (formulaHelpExpanded) "▴" else "▾", color = MiOrange, fontSize = 12.sp)
-        }
-        if (formulaHelpExpanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(
-                    tr(
-                        "Старая: RTT / 2 + разброс + 50 мс, вверх до 50. RTT 300 → 200 мс, RTT 800 → 450–500 мс. Может прийти до полуночи.",
-                        "Old: RTT / 2 + spread + 50 ms, rounded up to 50. RTT 300 → 200 ms, RTT 800 → 450–500 ms. May arrive before midnight.",
-                        "旧版：RTT / 2 + 波动 + 50 毫秒，向上取整到 50。RTT 300 → 200 毫秒，RTT 800 → 450–500 毫秒。可能在午夜前送达。",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
+                    tr("Формула", "Formula", "公式"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    tr(
-                        "Новая: быстрый RTT / 2 − 40 мс, вниз до 50. RTT 300 → 100 мс, RTT 800 → 350 мс. Приходит после полуночи.",
-                        "New: fastest RTT / 2 − 40 ms, rounded down to 50. RTT 300 → 100 ms, RTT 800 → 350 ms. Arrives after midnight.",
-                        "新版：最短 RTT / 2 − 40 毫秒，向下取整到 50。RTT 300 → 100 毫秒，RTT 800 → 350 毫秒。在午夜后送达。",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    tr(
-                        "После смены формулы нажмите «Проверить».",
-                        "After switching the formula, tap “Check”.",
-                        "切换公式后请点击“检查”。",
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
+                FormulaOption(
+                    label = tr("Старая", "Old", "旧版"),
+                    selected = formula == TimingFormula.LEGACY,
+                    enabled = !running,
+                ) { dispatch(AppIntent.SetTimingFormula(TimingFormula.LEGACY)) }
+                FormulaOption(
+                    label = tr("Новая", "New", "新版"),
+                    selected = formula == TimingFormula.NEW,
+                    enabled = !running,
+                ) { dispatch(AppIntent.SetTimingFormula(TimingFormula.NEW)) }
             }
+            Row(
+                Modifier.fillMaxWidth().clickable { formulaHelpExpanded = !formulaHelpExpanded }.padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    tr("Как считается", "How it works", "如何计算"),
+                    color = MiOrange,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(if (formulaHelpExpanded) "▴" else "▾", color = MiOrange, fontSize = 12.sp)
+            }
+            if (formulaHelpExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        tr(
+                            "Старая: RTT / 2 + разброс + 50 мс, вверх до 50. RTT 300 → 200 мс, RTT 800 → 450–500 мс. Может прийти до полуночи.",
+                            "Old: RTT / 2 + spread + 50 ms, rounded up to 50. RTT 300 → 200 ms, RTT 800 → 450–500 ms. May arrive before midnight.",
+                            "旧版：RTT / 2 + 波动 + 50 毫秒，向上取整到 50。RTT 300 → 200 毫秒，RTT 800 → 450–500 毫秒。可能在午夜前送达。",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        tr(
+                            "Новая: быстрый RTT / 2 − 40 мс, вниз до 50. RTT 300 → 100 мс, RTT 800 → 350 мс. Приходит после полуночи.",
+                            "New: fastest RTT / 2 − 40 ms, rounded down to 50. RTT 300 → 100 ms, RTT 800 → 350 ms. Arrives after midnight.",
+                            "新版：最短 RTT / 2 − 40 毫秒，向下取整到 50。RTT 300 → 100 毫秒，RTT 800 → 350 毫秒。在午夜后送达。",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        tr(
+                            "При запуске смещение посчитается заново по выбранной формуле.",
+                            "On Start the advance is recalculated using the selected formula.",
+                            "启动时会按所选公式重新计算提前量。",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+            }
+        } else {
+            Text("${tr("Опережение", "Advance", "提前量")}: ${state.settings.delayMs} ms", fontWeight = FontWeight.Bold)
+            Slider(
+                value = state.settings.delayMs.toFloat(),
+                onValueChange = { dispatch(AppIntent.SetDelay((it / 50).roundToInt() * 50)) },
+                valueRange = 0f..3000f,
+                steps = 59,
+                enabled = !running,
+            )
+            Text(
+                tr(
+                    "При запуске берётся значение со слайдера.",
+                    "On Start the slider value is used as is.",
+                    "启动时直接使用滑块数值。",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
         }
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
-                onClick = { dispatch(AppIntent.CheckNow) },
-                modifier = Modifier.weight(1f),
-                enabled = !state.isBusy && !running,
-                shape = RoundedCornerShape(14.dp),
-            ) { Text(if (state.isBusy) tr("Проверяю…", "Checking…", "检查中…") else tr("Проверить", "Check", "检查")) }
+            if (autoAdvance) {
+                OutlinedButton(
+                    onClick = { dispatch(AppIntent.CheckNow) },
+                    modifier = Modifier.weight(1f),
+                    enabled = !state.isBusy && !running,
+                    shape = RoundedCornerShape(14.dp),
+                ) { Text(if (state.isBusy) tr("Проверяю…", "Checking…", "检查中…") else tr("Проверить", "Check", "检查")) }
+            }
             Button(
                 onClick = { dispatch(if (running) AppIntent.Stop else AppIntent.Start) },
                 modifier = Modifier.weight(1f),

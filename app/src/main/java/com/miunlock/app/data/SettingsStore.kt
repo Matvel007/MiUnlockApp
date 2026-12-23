@@ -44,6 +44,7 @@ class SettingsStore(private val context: Context) {
         val wasRunning = booleanPreferencesKey("was_running")
         val delayVersion = intPreferencesKey("delay_version")
         val timingFormula = stringPreferencesKey("timing_formula")
+        val autoAdvance = booleanPreferencesKey("auto_advance")
     }
 
     private fun defaultDelay(formula: TimingFormula): Int =
@@ -76,6 +77,7 @@ class SettingsStore(private val context: Context) {
             delayMs = (if ((p[Keys.delayVersion] ?: 0) >= 2) p[Keys.delayMs] ?: defaultDelay(timingFormula)
             else defaultDelay(timingFormula)).coerceIn(0, 10_000),
             timingFormula = timingFormula,
+            autoAdvance = p[Keys.autoAdvance] ?: true,
             proxyType = proxyType,
             httpProxy = ProxySettings(
                 type = ProxyType.HTTP,
@@ -104,6 +106,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.delayMs] = settings.delayMs.coerceIn(0, 10_000)
             p[Keys.delayVersion] = 2
             p[Keys.timingFormula] = settings.timingFormula.name
+            p[Keys.autoAdvance] = settings.autoAdvance
             p[Keys.proxyType] = settings.proxyType.name
             p[Keys.httpProxyHost] = settings.httpProxy.host.trim()
             p[Keys.httpProxyPort] = settings.httpProxy.port.coerceIn(0, 65535)

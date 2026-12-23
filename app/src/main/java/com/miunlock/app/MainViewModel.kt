@@ -83,6 +83,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is AppIntent.SetDeviceId -> drafts.value = drafts.value.copy(deviceId = intent.value)
             is AppIntent.SetDelay -> updateSettings { copy(delayMs = intent.value.coerceIn(0, 10_000)) }
             is AppIntent.SetTimingFormula -> updateSettings { copy(timingFormula = intent.value) }
+            is AppIntent.SetAutoAdvance -> updateSettings { copy(autoAdvance = intent.value) }
             is AppIntent.SetProxyType -> updateSettings { copy(proxyType = intent.value) }.also { proxyStatus.value = "Прокси не проверен" }
             is AppIntent.SetProxyHost -> updateProxy { copy(host = intent.value) }
             is AppIntent.SetProxyPort -> updateProxy { copy(port = intent.value.toIntOrNull() ?: 0) }

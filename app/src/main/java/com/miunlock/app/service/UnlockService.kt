@@ -26,6 +26,7 @@ import com.miunlock.app.domain.FollowUp
 import com.miunlock.app.domain.RunPhase
 import com.miunlock.app.domain.ServiceSnapshot
 import com.miunlock.app.domain.SubmitTiming
+import com.miunlock.app.domain.TimingFormula
 import com.miunlock.app.domain.UserSettings
 import com.miunlock.app.domain.defaultLanguage
 import com.miunlock.app.ui.pickLang
@@ -144,12 +145,32 @@ class UnlockService : Service() {
         // Время: NTP с подстраховкой часами телефона, затем поправка на часы Xiaomi.
         var clock = container.timeSync.sync()
         val midnight = SubmitTiming.nextMidnight(clock.now())
+        var delayMs = settings.delayMs
         val conditions = NetworkConditions.read(this, settings.proxy)
         DebugLog.add("Сеть перед подачей: $conditions")
         val obstacle = obstacle(status, conditions)
         // Уведомление со звуком: до полуночи ещё есть время всё исправить.
         if (obstacle != null && obstacle != lastObstacle) showResult(false, obstacle, final = false)
         lastObstacle = obstacle
+
+        // Авто-режим: смещение считается здесь, при запуске подачи, а не только
+        // кнопкой «Проверить». Если до полуночи меньше двух минут — не рискуем.
+        if (settings.autoAdvance) {
+            val left = clock.nanosUntil(midnight) / 1_000_000
+            if (left > AUTO_MIN_LEAD_MS) {
+                val measured = measureAutoDelay(settings, AUTO_PING_TIMEOUT_MS)
+                if (measured != null) {
+                    delayMs = measured
+                    DebugLog.add("Смещение: $delayMs мс (${formulaLabel(settings.timingFormula)})")
+                    val latest = container.settingsStore.current()
+                    container.settingsStore.save(latest.copy(delayMs = delayMs))
+                } else {
+                    DebugLog.add("Авто-смещение не посчитано — беру сохранённое $delayMs мс")
+                }
+            } else {
+                DebugLog.add("До полуночи меньше ${AUTO_MIN_LEAD_MS / 1000} с — беру сохранённое смещение $delayMs мс")
+            }
+        }
         publish(RunPhase.WAITING, obstacle ?: "Ожидаю окно подачи", midnight)
 
         waitUntil(clock, midnight.minusSeconds(RESYNC_SECONDS), midnight)
@@ -168,7 +189,19 @@ class UnlockService : Service() {
             } ?: 0
         }
 
-        waitUntil(clock, midnight.minusSeconds(WARM_SECONDS).minusMillis(settings.delayMs.toLong()), midnight)
+        // Уточняем авто-смещение перед самой подачей: сеть за время ожидания могла смениться.
+        if (settings.autoAdvance) {
+            val left = clock.nanosUntil(midnight) / 1_000_000
+            if (left > WARM_SECONDS * 1_000 + AUTO_REFRESH_LEAD_MS) {
+                val measured = measureAutoDelay(settings, AUTO_REFRESH_PING_TIMEOUT_MS)
+                if (measured != null) {
+                    delayMs = measured
+                    DebugLog.add("Смещение: $delayMs мс (${formulaLabel(settings.timingFormula)})")
+                }
+            }
+        }
+
+        waitUntil(clock, midnight.minusSeconds(WARM_SECONDS).minusMillis(delayMs.toLong()), midnight)
 
         publish(RunPhase.WARMING, "Прогреваю соединение…", midnight)
         // Запасное соединение прогревается отдельно: основное может зависнуть.
@@ -177,11 +210,11 @@ class UnlockService : Service() {
         }
         val rtt = container.api.warmUp(settings.proxy, timeoutMs = 1_200)
         withTimeoutOrNull(1_000) { backup.await() }
-        // Наша задержка (advance) — ручная, из замера на экране; к ней добавляется поправка часов Xiaomi.
-        val advance = settings.delayMs + serverShift
+        // Наша задержка (advance) — авто или ручная; к ней добавляется поправка часов Xiaomi.
+        val advance = delayMs + serverShift
         val target = midnight.minusMillis(advance.toLong())
         DebugLog.add(
-            "Смещение: $advance мс (задержка ${settings.delayMs} мс, поправка часов Xiaomi $serverShift мс, " +
+            "Смещение: $advance мс (задержка $delayMs мс, поправка часов Xiaomi $serverShift мс, " +
                 "RTT ${rtt ?: "?"} мс)",
         )
         // Человек мог войти заново уже после последней проверки — данные берём свежие.
@@ -202,6 +235,20 @@ class UnlockService : Service() {
         val retryLater = !result.successful && result.code in RETRY_LATER_CODES
         publish(phase, result.message, target, result.serverTime, retryLater = retryLater)
         showResult(result.successful, result.message, result)
+    }
+
+    private suspend fun measureAutoDelay(settings: UserSettings, pingTimeoutMs: Long): Int? = try {
+        container.api.measureDelay(settings.proxy, settings.timingFormula, pingTimeoutMs).recommendedDelayMs
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        DebugLog.warn(LogTag.API, "авто-смещение: ${e.message}")
+        null
+    }
+
+    private fun formulaLabel(formula: TimingFormula): String = when (formula) {
+        TimingFormula.NEW -> "быстрый RTT / 2 − запас"
+        TimingFormula.LEGACY -> "быстрая половина RTT / 2 + запас"
     }
 
     /** Что помешает подаче и что человек может исправить; null — всё в порядке. */
@@ -667,6 +714,10 @@ class UnlockService : Service() {
         private const val BACKUP_MARGIN_MS = 250
         private const val WARM_SECONDS = 9L
         private const val FOREGROUND_STEP_MS = 15_000L
+        private const val AUTO_MIN_LEAD_MS = 120_000L
+        private const val AUTO_PING_TIMEOUT_MS = 4_000L
+        private const val AUTO_REFRESH_LEAD_MS = 20_000L
+        private const val AUTO_REFRESH_PING_TIMEOUT_MS = 1_500L
 
         private val _snapshot = MutableStateFlow(ServiceSnapshot())
         val snapshot = _snapshot.asStateFlow()
