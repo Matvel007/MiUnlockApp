@@ -43,6 +43,7 @@ Application mode:
 - Check whether the account is ready for an unlock application.
 - Advance mode: **Auto** measures RTT on Start and refreshes before midnight; **Manual** uses the slider value.
 - Two calculation formulas to choose from: **Old** — the previous working algorithm, with a caveat (may submit before midnight Beijing time); **New** — more precise, arrives after midnight.
+- Connection warm-up before sending: main and backup connections to Xiaomi are opened in advance, so at the right moment the request goes out without DNS/TCP/TLS delay.
 - Wait for the right time and send the application automatically.
 - Optionally route Xiaomi Account sign-in, API checks, and the application request through an HTTP proxy.
 - Stay active in the background with the screen off.
