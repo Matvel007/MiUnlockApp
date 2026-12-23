@@ -129,35 +129,38 @@ fun SettingsScreen(
 ) {
     Box(Modifier.fillMaxSize()) {
         PaperBackground()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Настройки", "Settings", "设置"), style = MaterialTheme.typography.displaySmall)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onBack) { Text(tr("ГОТОВО", "DONE", "完成")) }
+        Column(Modifier.fillMaxSize()) {
+            AppTopBar(
+                title = tr("Настройки", "Settings", "设置"),
+                onBack = onBack,
+            ) {
+                TextButton(onClick = onBack) {
+                    Text(tr("ГОТОВО", "DONE", "完成"), fontWeight = FontWeight.Black, color = MiOrange)
                 }
             }
-            item {
-                SketchCard {
-                    SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
-                    LanguagePicker(state.settings.language) { dispatch(AppIntent.SetLanguage(it)) }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    SketchCard {
+                        SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
+                        LanguagePicker(state.settings.language) { dispatch(AppIntent.SetLanguage(it)) }
+                    }
                 }
-            }
-            item { SettingsCard(state, dispatch, onBatterySettings, onNotificationSettings) }
-            item { ProxyCard(state, dispatch) }
-            item {
-                Text(
-                    "${tr("Версия", "Version", "版本")} ${BuildConfig.VERSION_NAME}",
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.secondary,
-                    textAlign = TextAlign.Center,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                )
+                item { SettingsCard(state, dispatch, onBatterySettings, onNotificationSettings) }
+                item { ProxyCard(state, dispatch) }
+                item {
+                    Text(
+                        "${tr("Версия", "Version", "版本")} ${BuildConfig.VERSION_NAME}",
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.secondary,
+                        textAlign = TextAlign.Center,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                    )
+                }
             }
         }
     }
@@ -175,24 +178,21 @@ private fun SettingsCard(
         ToggleRow(tr("Автовосстановление после перезагрузки", "Resume after reboot", "重启后自动恢复等待"), state.settings.autoResume) { dispatch(AppIntent.SetAutoResume(it)) }
         ToggleRow(tr("Вибрация результата", "Vibrate on result", "出结果时震动提醒"), state.settings.vibration) { dispatch(AppIntent.SetVibration(it)) }
         ToggleRow(tr("Статус и кнопка остановки в уведомлениях", "Status and stop button in notifications", "通知栏显示状态与停止按钮"), state.settings.statusNotifications) { dispatch(AppIntent.SetStatusNotifications(it)) }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onBatterySettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Text(tr("Отключить экономию батареи", "Disable battery optimization", "关闭电池优化"))
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onBatterySettings,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            ) { Text(tr("Экономия батареи", "Battery", "省电"), fontSize = 13.sp, maxLines = 1) }
+            OutlinedButton(
+                onClick = onNotificationSettings,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            ) { Text(tr("Уведомления", "Notifications", "通知"), fontSize = 13.sp, maxLines = 1) }
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onNotificationSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Text(tr("Включить уведомления", "Enable notifications", "开启通知权限"))
-        }
-        Text(
-            tr(
-                "Для длительного ожидания не отключайте системное уведомление Mi Unlock. На Xiaomi также включите Автозапуск и режим батареи «Без ограничений».",
-                "For long waits, keep the Mi Unlock system notification enabled. On Xiaomi, also enable Autostart and Unrestricted battery mode.",
-                "长时间后台等待时请勿关闭 Mi Unlock 常驻通知。小米手机还需开启“自启动”并将省电策略设为“无限制”。",
-            ),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
 
@@ -213,15 +213,6 @@ private fun ProxyCard(state: AppState, dispatch: (AppIntent) -> Unit) {
     }
     SketchCard {
         SectionTitle("03", tr("ПРОКСИ ДЛЯ ЗАЯВКИ", "APPLICATION PROXY", "申请代理"))
-        Text(
-            tr(
-                "При включении все запросы Xiaomi для проверки и подачи идут только через этот прокси.",
-                "When enabled, all Xiaomi checks and application requests use only this proxy.",
-                "启用后，所有小米状态检查与申请请求都将仅通过此代理发送。",
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProxyTypeButton(tr("ВЫКЛ", "OFF", "关闭"), proxy.type == ProxyType.NONE, Modifier.weight(1f)) {
                 dispatch(AppIntent.SetProxyType(ProxyType.NONE))
@@ -292,7 +283,7 @@ private fun ProxyTypeButton(label: String, selected: Boolean, modifier: Modifier
 
 @Composable
 private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Switch(checked = checked, onCheckedChange = onChange)
     }

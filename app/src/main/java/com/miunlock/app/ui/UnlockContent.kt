@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -116,7 +118,6 @@ internal fun UnlockScreenContent(
             PaperBackground()
             Column(Modifier.fillMaxSize()) {
                 AppTopBar(
-                    title = tr("Разблокировка", "Unlock", "解锁"),
                     onBack = onBack,
                 ) {
                     ModeActions(
@@ -525,6 +526,7 @@ private fun InstructionCard() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UnlockSettingsScreen(
     state: UnlockUiState,
@@ -542,119 +544,133 @@ private fun UnlockSettingsScreen(
 
     Box(Modifier.fillMaxSize()) {
         PaperBackground()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Настройки", "Settings", "设置"), style = MaterialTheme.typography.displaySmall)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onBack) { Text(tr("ГОТОВО", "DONE", "完成")) }
+        Column(Modifier.fillMaxSize()) {
+            AppTopBar(
+                title = tr("Настройки", "Settings", "设置"),
+                onBack = onBack,
+            ) {
+                TextButton(onClick = onBack) {
+                    Text(tr("ГОТОВО", "DONE", "完成"), fontWeight = FontWeight.Black, color = MiOrange)
                 }
             }
-            item {
-                SketchCard {
-                    SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
-                    LanguagePicker(language, onSelect = onLanguage)
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    SketchCard {
+                        SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
+                        LanguagePicker(language, onSelect = onLanguage)
+                    }
                 }
-            }
-            item {
-                SketchCard {
-                    SectionTitle("02", tr("ЗОНА СЕРВЕРА", "SERVER ZONE", "服务器区域"))
-                    Text(
-                        tr(
-                            "Сервер выбирается по региону аккаунта. Если ответы с ошибкой — попробуйте другую зону.",
-                            "The server follows the account region. If requests fail, try another zone.",
-                            "服务器默认按账号区域选择；如果请求失败，可尝试切换其他区域。",
-                        ),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    val zones = listOf(
-                        UnlockApi.ZONE_SINGAPORE,
-                        UnlockApi.ZONE_CHINA,
-                        UnlockApi.ZONE_RUSSIA,
-                        UnlockApi.ZONE_INDIA,
-                        UnlockApi.ZONE_EUROPE,
-                    )
-                    zones.forEach { z ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                item {
+                    SketchCard {
+                        SectionTitle("02", tr("ЗОНА СЕРВЕРА", "SERVER ZONE", "服务器区域"))
+                        Text(
+                            tr(
+                                "Сервер выбирается по региону аккаунта. Если ответы с ошибкой — попробуйте другую зону.",
+                                "The server follows the account region. If requests fail, try another zone.",
+                                "服务器默认按账号区域选择；如果请求失败，可尝试切换其他区域。",
+                            ),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val zones = listOf(
+                            UnlockApi.ZONE_SINGAPORE,
+                            UnlockApi.ZONE_CHINA,
+                            UnlockApi.ZONE_RUSSIA,
+                            UnlockApi.ZONE_INDIA,
+                            UnlockApi.ZONE_EUROPE,
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            zones.forEach { z ->
+                                OutlinedButton(
+                                    onClick = { onZone(z) },
+                                    modifier = Modifier.height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (state.session.zone == z) MiOrangeSoft else Color.Transparent,
+                                    ),
+                                ) { Text(zoneLabel(z), fontSize = 13.sp) }
+                            }
+                        }
+                    }
+                }
+                item {
+                    SketchCard {
+                        SectionTitle("03", tr("ПРОКСИ ДЛЯ РАЗБЛОКИРОВКИ", "UNLOCK PROXY", "解锁代理"))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                onClick = { onZone(z) },
-                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onProxy(ProxySettings(type = ProxyType.NONE)) },
+                                modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = if (state.session.zone == z) MiOrangeSoft else Color.Transparent,
+                                    containerColor = if (state.proxy.type == ProxyType.NONE) MiOrangeSoft else Color.Transparent,
                                 ),
-                            ) { Text(zoneLabel(z)) }
+                            ) { Text(tr("ВЫКЛ", "OFF", "关闭")) }
+                            OutlinedButton(
+                                onClick = { onProxy(state.proxy.copy(type = ProxyType.HTTP)) },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (state.proxy.type == ProxyType.HTTP) MiOrangeSoft else Color.Transparent,
+                                ),
+                            ) { Text("HTTP") }
+                        }
+                        if (state.proxy.type == ProxyType.HTTP) {
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(host, { host = it }, label = { Text(tr("IP или хост", "IP or host", "IP 或主机")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(port, { port = it.filter(Char::isDigit) }, label = { Text(tr("Порт", "Port", "端口")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(user, { user = it }, label = { Text(tr("Логин", "Username", "用户名")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(pass, { pass = it }, label = { Text(tr("Пароль", "Password", "密码")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    onProxy(
+                                        ProxySettings(
+                                            type = ProxyType.HTTP,
+                                            host = host.trim(),
+                                            port = port.toIntOrNull() ?: 0,
+                                            username = user.trim(),
+                                            password = pass,
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
+                            ) { Text(tr("СОХРАНИТЬ", "SAVE", "保存")) }
+                        }
+                    }
+                }
+                item {
+                    SketchCard {
+                        SectionTitle("04", tr("СЕССИЯ", "SESSION", "会话"))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (state.session.isValid) tr("Вход выполнен", "Signed in", "已登录")
+                                else tr("Вход не выполнен", "Not signed in", "未登录"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (state.session.isValid) Color(0xFF239B56) else MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onLogout) {
+                                Text(tr("ВЫЙТИ", "SIGN OUT", "退出"), fontWeight = FontWeight.Black, color = MiOrange)
+                            }
                         }
                     }
                 }
             }
-            item {
-                SketchCard {
-                    SectionTitle("03", tr("ПРОКСИ ДЛЯ РАЗБЛОКИРОВКИ", "UNLOCK PROXY", "解锁代理"))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { onProxy(ProxySettings(type = ProxyType.NONE)) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (state.proxy.type == ProxyType.NONE) MiOrangeSoft else Color.Transparent,
-                            ),
-                        ) { Text(tr("ВЫКЛ", "OFF", "关闭")) }
-                        OutlinedButton(
-                            onClick = { onProxy(state.proxy.copy(type = ProxyType.HTTP)) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (state.proxy.type == ProxyType.HTTP) MiOrangeSoft else Color.Transparent,
-                            ),
-                        ) { Text("HTTP") }
-                    }
-                    if (state.proxy.type == ProxyType.HTTP) {
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(host, { host = it }, label = { Text(tr("IP или хост", "IP or host", "IP 或主机")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(port, { port = it.filter(Char::isDigit) }, label = { Text(tr("Порт", "Port", "端口")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(user, { user = it }, label = { Text(tr("Логин", "Username", "用户名")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(pass, { pass = it }, label = { Text(tr("Пароль", "Password", "密码")) }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = {
-                                onProxy(
-                                    ProxySettings(
-                                        type = ProxyType.HTTP,
-                                        host = host.trim(),
-                                        port = port.toIntOrNull() ?: 0,
-                                        username = user.trim(),
-                                        password = pass,
-                                    ),
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
-                        ) { Text(tr("СОХРАНИТЬ", "SAVE", "保存")) }
-                    }
-                }
-            }
-            item {
-                SketchCard {
-                    SectionTitle("04", tr("СЕССИЯ", "SESSION", "会话"))
-                    OutlinedButton(
-                        onClick = onLogout,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                    ) { Text(tr("ВЫЙТИ ИЗ АККАУНТА", "SIGN OUT", "退出账号")) }
-                }
-            }
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }

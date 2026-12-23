@@ -174,7 +174,7 @@ internal val TopBarHeight = 56.dp
  */
 @Composable
 fun AppTopBar(
-    title: String,
+    title: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
@@ -185,17 +185,21 @@ fun AppTopBar(
         ) {
             if (onBack != null) {
                 IconButton(onClick = onBack) { BackArrow() }
-            } else {
+            } else if (title != null) {
                 Spacer(Modifier.width(12.dp))
             }
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
-            )
+            if (title != null) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             actions()
         }
         DoodleDividerHorizontal(height = 8)

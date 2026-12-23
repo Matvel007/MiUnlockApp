@@ -207,12 +207,12 @@ fun HomeScreen(
                 }
             }
 
-            Column(Modifier.padding(horizontal = 18.dp)) {
+            Column(Modifier.fillMaxWidth()) {
                 DoodleDividerHorizontal(height = 16)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     tr("версия ", "version ", "版本 ") + version,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                     textAlign = TextAlign.Center,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.secondary,
