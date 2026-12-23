@@ -187,13 +187,7 @@ class PythonMiAuth(context: Context) {
         RefreshedSession(fresh, result.optString("ssecurity"), result.optString("token"), result.optString("stsDomain"))
     }
 
-    suspend fun exchange(sid: String): Pair<String, String> {
-        val result = call("exchange", sid)
-        requireOk(result)
-        return result.getString("token") to result.getString("deviceId")
-    }
-
-    /** Полный набор данных сервисной сессии — нужен режиму разблокировки. */
+    /** Полный набор данных сервисной сессии — нужен и разблокировке, и заявке. */
     suspend fun exchangeFull(sid: String): ServiceLogin {
         val result = call("exchange", sid)
         // Диагностика обмена: какие варианты запроса пробовали и что ответил сервер.

@@ -25,7 +25,27 @@ BROWSER_UA = (
     "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
 
-session = requests.Session()
+# (соединение, чтение), секунды. У requests по умолчанию ожидание бесконечное:
+# зависшая сеть останавливала подачу заявки ещё до полуночи.
+TIMEOUT = (10, 20)
+
+
+class _Session(requests.Session):
+    def request(self, *args, **kwargs):
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = TIMEOUT
+        return super().request(*args, **kwargs)
+
+
+def _new_client():
+    """Отдельная сессия с теми же заголовками и тем же прокси, но без cookies."""
+    client = _Session()
+    client.headers.update(session.headers)
+    client.proxies.update(session.proxies)
+    return client
+
+
+session = _Session()
 session.headers.update({
     "User-Agent": "offici5l/migate",
     "Content-Type": "application/x-www-form-urlencoded",
@@ -240,8 +260,7 @@ def _service_login(cookies, sid):
     required = {key: cookies.get(key) for key in ("deviceId", "passToken", "userId")}
 
     def attempt(cookie_set, safe):
-        client = requests.Session()
-        client.headers.update(session.headers)
+        client = _new_client()
         # Без домена — так cookie уходит на любой хост Xiaomi. Проверенная
         # реализация делает именно так: домены после цепочки редиректов
         # могут не совпасть, и тогда сессия «не узнаётся».
@@ -326,8 +345,7 @@ def _sts_obtain(location, nonce, ssecurity, cookies):
             if not all(jar.values()):
                 continue
             for mode, url in (("sign", f"{base}&clientSign={sign}"), ("plain", base)):
-                probe = requests.Session()
-                probe.headers.update(session.headers)
+                probe = _new_client()
                 for key, value in jar.items():
                     probe.cookies.set(key, value)
                 try:

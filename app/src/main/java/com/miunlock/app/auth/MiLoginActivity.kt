@@ -330,7 +330,8 @@ class MiLoginActivity : ComponentActivity() {
             finishUnlockLogin()
             return
         }
-        val (token, deviceId) = auth.exchange(SID_APPLY)
+        val login = auth.exchangeFull(SID_APPLY)
+        val (token, deviceId) = login.serviceToken to login.deviceId
         DebugLog.add("Mi Community session exchanged")
         // uid и регион нужны, чтобы показать, ПО КАКОМУ аккаунту читается
         // статус: у людей по два-три аккаунта, и статус чужого читается
