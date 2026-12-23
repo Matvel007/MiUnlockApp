@@ -15,20 +15,27 @@ import com.miunlock.app.MainActivity
 import com.miunlock.app.MiUnlockApp
 import com.miunlock.app.R
 import com.miunlock.app.data.AuthDump
+import com.miunlock.app.data.ClockAnchor
 import com.miunlock.app.data.DebugLog
+import com.miunlock.app.data.LogTag
+import com.miunlock.app.data.NetworkConditions
+import com.miunlock.app.data.ServerClock
+import com.miunlock.app.data.XiaomiApi
 import com.miunlock.app.domain.ApplyResult
+import com.miunlock.app.domain.FollowUp
 import com.miunlock.app.domain.RunPhase
 import com.miunlock.app.domain.ServiceSnapshot
+import com.miunlock.app.domain.SubmitTiming
 import com.miunlock.app.domain.UserSettings
 import com.miunlock.app.domain.defaultLanguage
 import com.miunlock.app.ui.pickLang
+import com.miunlock.app.ui.Ukrainian
 import com.miunlock.app.unlock.AccountStatus
 import com.miunlock.app.unlock.AccountStatusChecker
 import com.miunlock.app.unlock.UnlockApi
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,13 +43,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class UnlockService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -53,6 +61,7 @@ class UnlockService : Service() {
     private var statusNotificationsEnabled: Boolean = true
     private var language: String = defaultLanguage()
     private var resultShown = false
+    private var lastObstacle: String? = null
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -125,77 +134,182 @@ class UnlockService : Service() {
             showResult(true, statusMessage)
             return
         }
-        if (!status.canApply) {
+        // Сервер прямо отказал (блокировка, аккаунт младше 30 дней): заявка только добавит срок.
+        if (!status.canApply && !status.failed) {
             publish(RunPhase.ERROR, statusMessage)
             showResult(false, statusMessage)
             return
         }
 
-        val syncedNow = container.timeSync.synchronizedNow()
-        val monotonicStart = android.os.SystemClock.elapsedRealtimeNanos()
-        val beijing = ZoneId.of("Asia/Shanghai")
-        val localNow = ZonedDateTime.ofInstant(syncedNow, beijing)
-        val nextMidnight = localNow.toLocalDate().plusDays(1).atStartOfDay(beijing).toInstant()
-        val target = nextMidnight.minusMillis(settings.delayMs.toLong())
-        publish(RunPhase.WAITING, "Ожидаю окно подачи", target)
+        // Время: NTP с подстраховкой часами телефона, затем поправка на часы Xiaomi.
+        var clock = container.timeSync.sync()
+        val midnight = SubmitTiming.nextMidnight(clock.now())
+        val conditions = NetworkConditions.read(this, settings.proxy)
+        DebugLog.add("Сеть перед подачей: $conditions")
+        val obstacle = obstacle(status, conditions)
+        // Уведомление со звуком: до полуночи ещё есть время всё исправить.
+        if (obstacle != null && obstacle != lastObstacle) showResult(false, obstacle, final = false)
+        lastObstacle = obstacle
+        publish(RunPhase.WAITING, obstacle ?: "Ожидаю окно подачи", midnight)
 
-        var warmed = false
-        while (scope.isActive) {
-            val elapsed = (android.os.SystemClock.elapsedRealtimeNanos() - monotonicStart) / 1_000_000_000.0
-            val now = syncedNow.plusNanos((elapsed * 1_000_000_000).toLong())
-            val remainingMs = Duration.between(now, target).toMillis()
-            if (remainingMs <= 0) break
-            if (!warmed && remainingMs <= 10_000) {
-                warmed = true
-                publish(RunPhase.WARMING, "Прогреваю соединение…", target)
-                scope.launch { container.api.warmUp(settings.credentials, settings.proxy) }
-            }
-            val label = formatCountdown(remainingMs)
-            updateForeground("До отправки: $label")
-            delay(
-                when {
-                    remainingMs > 60_000 -> 10_000
-                    remainingMs > 5_000 -> 1_000
-                    remainingMs > 1_000 -> 50
-                    else -> 1
-                }
-            )
+        waitUntil(clock, midnight.minusSeconds(RESYNC_SECONDS), midnight)
+
+        // Кварц телефона за часы ожидания уходит на сотни миллисекунд — уточняем время перед отправкой.
+        val resync = scope.async { container.timeSync.sync() }
+        val fresh = withTimeoutOrNull(RESYNC_TIMEOUT_MS) { resync.await() }
+        if (fresh != null && (fresh.synchronized || !clock.synchronized)) clock = fresh
+
+        // Квоту открывает именно часами Xiaomi, поэтому сверяемся с его заголовком Date.
+        // Замер не удался — работаем по своему точному времени, как раньше.
+        var serverShift = 0
+        if (clock.synchronized && clock.nanosUntil(midnight) > SERVER_CLOCK_SECONDS * NANOS_IN_SECOND) {
+            serverShift = withTimeoutOrNull(SERVER_CLOCK_TIMEOUT_MS) {
+                ServerClock(container.api).measure(clock, settings.proxy).shiftMs()
+            } ?: 0
         }
 
+        waitUntil(clock, midnight.minusSeconds(WARM_SECONDS).minusMillis(settings.delayMs.toLong()), midnight)
+
+        publish(RunPhase.WARMING, "Прогреваю соединение…", midnight)
+        // Запасное соединение прогревается отдельно: основное может зависнуть.
+        val backup = scope.async {
+            container.api.warmUp(settings.proxy, samples = 1, timeoutMs = 3_000, lane = XiaomiApi.BACKUP_LANE)
+        }
+        val rtt = container.api.warmUp(settings.proxy, timeoutMs = 1_200)
+        withTimeoutOrNull(1_000) { backup.await() }
+        // Наша задержка (advance) — ручная, из замера на экране; к ней добавляется поправка часов Xiaomi.
+        val advance = settings.delayMs + serverShift
+        val target = midnight.minusMillis(advance.toLong())
+        DebugLog.add(
+            "Смещение: $advance мс (задержка ${settings.delayMs} мс, поправка часов Xiaomi $serverShift мс, " +
+                "RTT ${rtt ?: "?"} мс)",
+        )
+        // Человек мог войти заново уже после последней проверки — данные берём свежие.
+        val credentials = container.settingsStore.current().credentials
+        // Всё видимое — заранее: между расчётным моментом и запросом не должно
+        // быть ни уведомлений, ни журнала.
         publish(RunPhase.SENDING, "Отправляю заявку…", target)
-        var result = retryNetwork { container.api.apply(settings.credentials, settings.proxy) }
-        if (!result.successful) {
-            DebugLog.add("Первичный ответ Xiaomi: ${result.message}. Проверяю фактический статус аккаунта...")
-            publish(RunPhase.CHECKING, "Проверяю фактический статус аккаунта…", target)
-            delay(1500)
-            runCatching {
-                // Одобрение ловится по всем источникам: Xiaomi часто отвечает
-                // «лимит», а разрешение при этом уже выдано.
-                val after = accountStatus(settings)
-                if (after.granted) {
-                    DebugLog.add("Контрольная проверка: разрешение есть (источник ${after.source})")
-                    result = ApplyResult(
-                        code = 1,
-                        message = "Доступ успешно получен! (Xiaomi вернул ответ о лимите, но доступ активирован)",
-                        serverTime = result.serverTime,
-                        successful = true,
-                    )
-                } else {
-                    DebugLog.add("Контрольная проверка: разрешения нет (${after.message})")
-                    // Xiaomi не подтвердил заявку — показываем фактический
-                    // статус аккаунта, а не своё предположение о причине.
-                    if (result.needsStateCheck) {
-                        result = result.copy(message = "Xiaomi не подтвердил заявку. ${after.message}")
-                    }
-                }
+
+        val first = delivered {
+            Submitter(container.api).send(credentials, settings.proxy, (rtt ?: DEFAULT_RTT_MS) + BACKUP_MARGIN_MS) {
+                clock.nanosUntil(target)
             }
         }
+        val result = followUp(resendQuickly(first, midnight, target), target)
         val phase = if (result.successful) RunPhase.SUCCESS else RunPhase.ERROR
         // Коды 2 и 3 — «повторите позже»/«лимит»: это не отказ, разрешение
         // на сервере могло быть выдано, поэтому показываем окно с подсказкой.
         val retryLater = !result.successful && result.code in RETRY_LATER_CODES
         publish(phase, result.message, target, result.serverTime, retryLater = retryLater)
         showResult(result.successful, result.message, result)
+    }
+
+    /** Что помешает подаче и что человек может исправить; null — всё в порядке. */
+    private fun obstacle(status: AccountStatus, conditions: NetworkConditions): String? = when {
+        conditions.offline -> "Нет интернета. Включите сеть до отправки."
+        conditions.vpn || conditions.privateDns ->
+            "Отключите VPN и приватный DNS до отправки: через них Xiaomi может отклонить заявку."
+        status.failed -> "Статус аккаунта не проверен: ${status.message}"
+        else -> null
+    }
+
+    /** Ждёт момент по точным монотонным часам; отменяется вместе с задачей. */
+    private suspend fun waitUntil(clock: ClockAnchor, moment: Instant, midnight: Instant) {
+        while (true) {
+            val leftMs = clock.nanosUntil(moment) / 1_000_000
+            if (leftMs <= 0) return
+            val toMidnightMs = clock.nanosUntil(midnight) / 1_000_000
+            updateForeground("До отправки: ${formatCountdown(toMidnightMs)}")
+            delay(minOf(leftMs, if (toMidnightMs > FOREGROUND_STEP_MS) 1_000L else 50L))
+        }
+    }
+
+    /** Заявка, которая не дошла, — тоже результат: дальше решают проверка статуса и повтор. */
+    private suspend fun delivered(send: suspend () -> ApplyResult): ApplyResult = try {
+        send()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        DebugLog.error(LogTag.API, "заявку не удалось отправить: ${e.message}")
+        ApplyResult(CODE_NOT_SENT, "Сетевая ошибка", needsStateCheck = true, followUp = FollowUp.AT_ONCE)
+    }
+
+    /**
+     * Повтор без проверки статуса, когда причина ясна из самого ответа: квота
+     * расходится за секунды, а проверка статуса забирает несколько секунд.
+     */
+    private suspend fun resendQuickly(first: ApplyResult, midnight: Instant, target: Instant): ApplyResult {
+        var result = first
+        while (result.code == CODE_LIMIT) {
+            val serverTime = result.serverTime ?: return result
+            // «Лимит» до полуночи по времени Xiaomi — это вчерашняя квота: сегодняшняя вот-вот откроется.
+            if (!serverTime.isBefore(midnight)) return result
+            // Время сервера округлено до секунды вниз; далёкое отклонение — не повод ждать.
+            val left = Duration.between(serverTime, midnight).toMillis() - 1_000
+            if (left > MAX_EARLY_MS) return result
+            delay(left.coerceAtLeast(0))
+            DebugLog.add("Лимит до полуночи по времени сервера. Отправляю заявку ещё раз")
+            publish(RunPhase.SENDING, "Отправляю заявку…", target)
+            val current = container.settingsStore.current()
+            result = delivered { Submitter(container.api).resend(current.credentials, current.proxy) }
+        }
+        return result
+    }
+
+    /**
+     * Уточняет ответ по фактическому статусу аккаунта. Если заявку не
+     * рассмотрели (сбой, сессия, ответ без приговора), а статус говорит
+     * «можно подавать», отправляет ещё раз — не больше [MAX_RESENDS] раз.
+     */
+    private suspend fun followUp(first: ApplyResult, target: Instant): ApplyResult {
+        var result = first
+        var resends = 0
+        while (!result.successful) {
+            val again = result.followUp != FollowUp.NONE && resends < MAX_RESENDS
+            DebugLog.add("Ответ Xiaomi: ${result.message}. Проверяю фактический статус аккаунта...")
+            publish(RunPhase.CHECKING, "Проверяю фактический статус аккаунта…", target)
+            delay(CONFIRM_DELAY_MS)
+            var after = statusAfterSend()
+            // Ответа без приговора сразу не бывает: сервер говорит «подождите», пока рассматривает заявку.
+            if (after?.granted != true && again && result.followUp == FollowUp.AFTER_PAUSE) {
+                publish(RunPhase.CHECKING, "Ответа ещё нет. Через минуту проверю снова…", target)
+                delay(RESEND_PAUSE_MS)
+                after = statusAfterSend()
+            }
+            if (after == null) return result
+            if (after.granted) {
+                DebugLog.add("Контрольная проверка: разрешение есть (источник ${after.source})")
+                return ApplyResult(
+                    code = 1,
+                    message = "Доступ успешно получен! (Xiaomi вернул ответ о лимите, но доступ активирован)",
+                    serverTime = result.serverTime,
+                    successful = true,
+                )
+            }
+            DebugLog.add("Контрольная проверка: разрешения нет (${after.message})")
+            if (!again || !after.canApply) {
+                // Xiaomi не подтвердил заявку — показываем фактический
+                // статус аккаунта, а не своё предположение о причине.
+                return if (result.needsStateCheck) result.copy(message = "Xiaomi не подтвердил заявку. ${after.message}") else result
+            }
+            resends++
+            DebugLog.add("Заявку не рассмотрели — отправляю ещё раз ($resends/$MAX_RESENDS)")
+            publish(RunPhase.SENDING, "Отправляю заявку…", target)
+            // Проверка могла продлить сессию, поэтому учётные данные берём свежие.
+            val current = container.settingsStore.current()
+            result = delivered { Submitter(container.api).resend(current.credentials, current.proxy) }
+        }
+        return result
+    }
+
+    /** Xiaomi часто отвечает «лимит», когда разрешение уже выдано; null — проверить не удалось. */
+    private suspend fun statusAfterSend(): AccountStatus? = try {
+        accountStatus(container.settingsStore.current())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        DebugLog.warn(LogTag.API, "контрольная проверка не удалась: ${e.message}")
+        null
     }
 
     /**
@@ -307,8 +421,8 @@ class UnlockService : Service() {
         .addAction(0, t("Остановить", "Stop", "停止"), stopIntent())
         .build()
 
-    private fun showResult(success: Boolean, message: String, result: ApplyResult? = null) {
-        resultShown = true
+    private fun showResult(success: Boolean, message: String, result: ApplyResult? = null, final: Boolean = true) {
+        if (final) resultShown = true
         val server = result?.serverTime?.atZone(ZoneId.of("Asia/Shanghai"))
             ?.format(DateTimeFormatter.ofPattern("HH:mm:ss"))
         val detail = if (server == null) notificationMessage(message) else "${notificationMessage(message)} · ${t("сервер", "server", "服务器时间")}: $server GMT+8"
@@ -337,6 +451,7 @@ class UnlockService : Service() {
 
     private fun notificationMessage(message: String): String {
         if (language == "zh") return notificationMessageZh(message)
+        if (language == "uk") return Ukrainian.message(message)
         if (language != "en") return message
         if (message.contains(". Смещение: ")) {
             val (status, measurement) = message.split(". Смещение: ", limit = 2)
@@ -537,6 +652,21 @@ class UnlockService : Service() {
 
         /** Ответы Xiaomi «повторите позже»: не отказ, разрешение могло быть выдано. */
         private val RETRY_LATER_CODES = setOf(2, 3)
+        private const val CODE_NOT_SENT = -2
+        private const val CODE_LIMIT = 3
+        private const val MAX_RESENDS = 3
+        private const val MAX_EARLY_MS = 5_000L
+        private const val CONFIRM_DELAY_MS = 1_500L
+        private const val RESEND_PAUSE_MS = 61_000L
+        private const val NANOS_IN_SECOND = 1_000_000_000L
+        private const val RESYNC_SECONDS = 60L
+        private const val RESYNC_TIMEOUT_MS = 20_000L
+        private const val SERVER_CLOCK_SECONDS = 38L
+        private const val SERVER_CLOCK_TIMEOUT_MS = 25_000L
+        private const val DEFAULT_RTT_MS = 400
+        private const val BACKUP_MARGIN_MS = 250
+        private const val WARM_SECONDS = 9L
+        private const val FOREGROUND_STEP_MS = 15_000L
 
         private val _snapshot = MutableStateFlow(ServiceSnapshot())
         val snapshot = _snapshot.asStateFlow()

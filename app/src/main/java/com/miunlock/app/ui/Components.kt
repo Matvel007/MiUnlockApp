@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,11 +29,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +61,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.miunlock.app.R
@@ -65,6 +69,7 @@ import com.miunlock.app.data.DebugLog
 import com.miunlock.app.data.LogLevel
 import com.miunlock.app.data.LogTag
 import com.miunlock.app.ui.theme.MiOrange
+import com.miunlock.app.ui.theme.MiOrangeSoft
 import kotlinx.coroutines.delay
 
 /** Общие элементы оформления. Вынесены из MainActivity, чтобы не дублировать в новых экранах. */
@@ -156,6 +161,78 @@ fun DoodleDividerHorizontal(height: Int = 18) {
         }
         drawPath(path, outlineColor, style = Stroke(2f))
     }
+}
+
+/** Одна высота верхней панели на всех экранах: при переходах шапка не «прыгает». */
+internal val TopBarHeight = 56.dp
+
+/**
+ * Общая верхняя панель: заголовок, стрелка «назад» и значки действий.
+ *
+ * Отделена от прокручиваемого содержимого — шапка главного меню и разделов
+ * стоит на одном уровне и не уезжает вместе со списком.
+ */
+@Composable
+fun AppTopBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().height(TopBarHeight).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) { BackArrow() }
+            } else {
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 4.dp, end = 4.dp),
+            )
+            actions()
+        }
+        DoodleDividerHorizontal(height = 8)
+    }
+}
+
+/** Выбор языка: флаги в один ряд, выбранный подсвечен. */
+@Composable
+fun LanguagePicker(language: String, onSelect: (String) -> Unit) {
+    val options = listOf("ru" to "🇷🇺", "en" to "🇬🇧", "zh" to "🇨🇳", "uk" to "🇺🇦")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (code, flag) ->
+            OutlinedButton(
+                onClick = { onSelect(code) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (language == code) MiOrangeSoft else Color.Transparent,
+                ),
+            ) { Text(flag, fontSize = 22.sp) }
+        }
+    }
+}
+
+/** Шапка режима подачи заявки: одни и те же действия, что и в разблокировке. */
+@Composable
+fun RowScope.ModeActions(
+    onConsole: () -> Unit,
+    onSettings: () -> Unit,
+    onGitHub: () -> Unit,
+    onForum: () -> Unit,
+) {
+    ForumButton(onClick = onForum)
+    GithubButton(onClick = onGitHub)
+    IconButton(onClick = onConsole) { ConsoleIcon(MaterialTheme.colorScheme.onSurface) }
+    IconButton(onClick = onSettings) { GearIcon() }
 }
 
 @Composable
@@ -299,9 +376,13 @@ fun ConsoleScreen(onBack: () -> Unit) {
                 }
                 Text(
                     tr(
-                        "Событий: ${events.size}. В копию попадает шапка с моделью, версией Android и сборкой.",
-                        "Events: ${events.size}. The copy includes a header with model, Android version and build.",
-                        "记录数：${events.size}。复制内容包含机型、Android 版本及应用构建信息。",
+                        "Событий: ",
+                        "Events: ",
+                        "记录数：",
+                    ) + "${events.size}" + tr(
+                        ". В копию попадает шапка с моделью, версией Android и сборкой.",
+                        ". The copy includes a header with model, Android version and build.",
+                        "。复制内容包含机型、Android 版本及应用构建信息。",
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
@@ -377,6 +458,37 @@ fun localizedDebugMessage(message: String, language: String): String {
                 .replace("ошибка выполнения", "执行错误")
                 .replace("Остановлено пользователем", "用户已停止")
                 .replace("Остановлено", "已停止")
+            else -> message
+        }
+    }
+    if (language == "uk") {
+        return when {
+            message == "Журнал очищен" -> "Журнал очищено"
+            message == "Запуск проверки" || message == "Запуск проверки аккаунта" -> "Запуск перевірки акаунта"
+            message == "Запуск фоновой подачи заявки" -> "Запуск фонового подання заявки"
+            message == "Проверка HTTP прокси" -> "Перевірка HTTP прокси"
+            message == "Прокси подключён" -> "Проксі підключений"
+            message == "Фоновая задача отменена" -> "Фонове завдання скасовано"
+            message.startsWith("Ошибка прокси: ") -> "Помилка проксі: ${message.removePrefix("Ошибка прокси: ")}"
+            message.startsWith("Ошибка проверки: ") -> "Помилка перевірки: ${message.removePrefix("Ошибка проверки: ")}"
+            message == "Xiaomi state request через HTTP proxy" -> "Запит стану Xiaomi через HTTP проксі"
+            message == "Xiaomi state request через без прокси" -> "Запит стану Xiaomi без проксі"
+            message.startsWith("Смещение: ") -> message
+                .replace("Смещение", "Випередження")
+                .replace("быстрая половина RTT / 2 + запас", "швидка половина RTT / 2 + запас")
+            message.startsWith("Сервис: ") -> message
+                .replace("Сервис:", "Служба:")
+                .replace("Проверяю состояние аккаунта…", "Перевіряю стан акаунта…")
+                .replace("Проверяю фактический статус аккаунта…", "Перевіряю фактичний статус акаунта…")
+                .replace("Ожидаю окно подачи", "Очікую вікно подання")
+                .replace("Прогреваю соединение…", "Прогріваю з'єднання…")
+                .replace("Отправляю заявку…", "Надсилаю заявку…")
+                .replace("Сетевая попытка", "Мережева спроба")
+                .replace("Нет интернета. Включите сеть до отправки.", "Немає інтернету. Увімкніть мережу до надсилання.")
+                .replace("Ответа ещё нет. Через минуту проверю снова…", "Відповіді ще немає. За хвилину перевірю знову…")
+                .replace("ошибка выполнения", "помилка виконання")
+                .replace("Остановлено пользователем", "Зупинено користувачем")
+                .replace("Остановлено", "Зупинено")
             else -> message
         }
     }

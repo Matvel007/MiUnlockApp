@@ -143,20 +143,17 @@ fun HomeScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 20.dp),
+                .systemBarsPadding(),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("MiUnlockApp", style = MaterialTheme.typography.displaySmall)
-                Spacer(Modifier.weight(1f))
-                ForumButton(onForum)
-                GithubButton(onGitHub)
+            AppTopBar(title = "MiUnlockApp") {
+                ForumButton(onClick = onForum)
+                GithubButton(onClick = onGitHub)
             }
 
             // Шапка и низ закреплены, середина занимает остаток высоты.
             // Пока карточки влезают — они по центру, как раньше; когда нет
             // (раскрытый список на маленьком экране) — прокручиваются.
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                 val area = maxHeight
                 Column(
                     Modifier
@@ -210,16 +207,18 @@ fun HomeScreen(
                 }
             }
 
-            DoodleDividerHorizontal(height = 16)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                tr("версия $version", "version $version", "版本 $version"),
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-            Spacer(Modifier.height(6.dp))
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                DoodleDividerHorizontal(height = 16)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr("версия ", "version ", "版本 ") + version,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
         }
     }
 }

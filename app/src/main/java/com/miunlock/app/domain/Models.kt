@@ -67,6 +67,17 @@ data class StateResult(
     val buttonState: Int = -1,
 )
 
+enum class FollowUp {
+    /** Приговор или прямой отказ: повтор сегодня ничего не изменит. */
+    NONE,
+
+    /** Сессия кончилась или случился сбой: заявку не рассмотрели, а квота ещё может быть. */
+    AT_ONCE,
+
+    /** Ответ без приговора: сервер принимает следующую заявку не раньше чем через минуту. */
+    AFTER_PAUSE,
+}
+
 data class ApplyResult(
     val code: Int,
     val message: String,
@@ -74,7 +85,19 @@ data class ApplyResult(
     val successful: Boolean = false,
     /** Xiaomi не подтвердил результат явно: правду даст только проверка статуса. */
     val needsStateCheck: Boolean = false,
-)
+    val followUp: FollowUp = FollowUp.NONE,
+    /** Аккаунт заблокирован навсегда: повторять смысла нет. */
+    val banned: Boolean = false,
+) {
+    companion object {
+        /**
+         * Из ответов на основную и запасную заявки: Xiaomi рассматривает одну,
+         * на другую говорит «попробуйте через минуту», поэтому весит та, где есть приговор.
+         */
+        fun best(answers: List<ApplyResult>): ApplyResult? =
+            answers.firstOrNull { it.successful } ?: answers.firstOrNull { !it.needsStateCheck } ?: answers.firstOrNull()
+    }
+}
 
 sealed interface AppIntent {
     data class SetToken(val value: String) : AppIntent

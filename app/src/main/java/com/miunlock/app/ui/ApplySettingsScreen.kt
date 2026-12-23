@@ -144,26 +144,7 @@ fun SettingsScreen(
             item {
                 SketchCard {
                     SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = { dispatch(AppIntent.SetLanguage("ru")) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "ru") MiOrangeSoft else Color.Transparent),
-                        ) { Text("🇷🇺", fontSize = 22.sp) }
-                        OutlinedButton(
-                            onClick = { dispatch(AppIntent.SetLanguage("en")) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "en") MiOrangeSoft else Color.Transparent),
-                        ) { Text("🇬🇧", fontSize = 22.sp) }
-                        OutlinedButton(
-                            onClick = { dispatch(AppIntent.SetLanguage("zh")) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = if (state.settings.language == "zh") MiOrangeSoft else Color.Transparent),
-                        ) { Text("🇨🇳", fontSize = 22.sp) }
-                    }
+                    LanguagePicker(state.settings.language) { dispatch(AppIntent.SetLanguage(it)) }
                 }
             }
             item { SettingsCard(state, dispatch, onBatterySettings, onNotificationSettings) }
@@ -321,8 +302,16 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 private fun DisclaimerCard() {
     Card(colors = CardDefaults.cardColors(containerColor = MiOrangeSoft.copy(alpha = .55f)), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text("Честное использование", fontWeight = FontWeight.Black, color = Color(0xFF8B3A00))
-            Text("Используйте приложение только для одного собственного аккаунта. Оно автоматизирует официальный запрос Xiaomi, но не обходит ограничения сервера и не гарантирует выдачу разрешения.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFF603014))
+            Text(tr("Честное использование", "Fair use", "合理使用"), fontWeight = FontWeight.Black, color = Color(0xFF8B3A00))
+            Text(
+                tr(
+                    "Используйте приложение только для одного собственного аккаунта. Оно автоматизирует официальный запрос Xiaomi, но не обходит ограничения сервера и не гарантирует выдачу разрешения.",
+                    "Use the app for your own single account only. It automates Xiaomi's official request but does not bypass server limits and does not guarantee approval.",
+                    "请仅用于本人的一个账号。本应用只是自动化小米官方申请流程，不绕过服务器限制，也不保证通过。",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFF603014),
+            )
         }
     }
 }

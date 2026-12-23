@@ -2,7 +2,9 @@ package com.miunlock.app.ui
 
 import android.hardware.usb.UsbDevice
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +44,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -109,36 +114,36 @@ internal fun UnlockScreenContent(
             }
 
             PaperBackground()
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item {
-                    // Без заголовка: он не влезает рядом со значками.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack) { BackArrow() }
-                        Spacer(Modifier.weight(1f))
-                        ForumButton(onClick = onForum)
-                        GithubButton(onClick = onGitHub)
-                        IconButton(onClick = { showConsole = true }) {
-                            ConsoleIcon(MaterialTheme.colorScheme.onSurface)
-                        }
-                        IconButton(onClick = { showSettings = true }) { GearIcon() }
-                    }
-                }
-                item {
-                    AccountStateCard(session = state.session, onLogin = onLogin)
-                }
-                item {
-                    DeviceCard(
-                        state = state,
-                        onScan = onScan,
-                        onUnlock = onUnlock,
+            Column(Modifier.fillMaxSize()) {
+                AppTopBar(
+                    title = tr("Разблокировка", "Unlock", "解锁"),
+                    onBack = onBack,
+                ) {
+                    ModeActions(
+                        onConsole = { showConsole = true },
+                        onSettings = { showSettings = true },
+                        onGitHub = onGitHub,
+                        onForum = onForum,
                     )
                 }
-                item { InstructionCard() }
-                item { Spacer(Modifier.height(24.dp)) }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    item {
+                        AccountStateCard(session = state.session, onLogin = onLogin)
+                    }
+                    item {
+                        DeviceCard(
+                            state = state,
+                            onScan = onScan,
+                            onUnlock = onUnlock,
+                        )
+                    }
+                    item { InstructionCard() }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
         }
     }
@@ -203,7 +208,7 @@ private fun AccountStateCard(session: UnlockSession, onLogin: () -> Unit) {
                 color = MaterialTheme.colorScheme.secondary,
             )
             Text(
-                tr("Зона: ${zoneLabel(session.zone)}", "Zone: ${zoneLabel(session.zone)}", "区域：${zoneLabel(session.zone)}"),
+                tr("Зона: ", "Zone: ", "区域：") + zoneLabel(session.zone),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.secondary,
             )
@@ -351,10 +356,10 @@ private fun StatusLine(state: UnlockUiState) {
             if (kind == Kind.WAIT) {
                 Text(
                     tr(
-                        "Осталось примерно ${state.waitHours} ч",
-                        "About ${state.waitHours} h left",
-                        "还需等待约 ${state.waitHours} 小时",
-                    ),
+                        "Осталось примерно ",
+                        "About ",
+                        "还需等待约 ",
+                    ) + "${state.waitHours}" + tr(" ч", " h left", " 小时"),
                     color = accent,
                     fontWeight = FontWeight.Black,
                 )
@@ -370,10 +375,10 @@ private fun StatusLine(state: UnlockUiState) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         tr(
-                            "код ответа ${state.errorCode}",
-                            "response code ${state.errorCode}",
-                            "响应代码 ${state.errorCode}",
-                        ),
+                            "код ответа ",
+                            "response code ",
+                            "响应代码 ",
+                        ) + "${state.errorCode}",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -485,20 +490,36 @@ private fun FastbootHintDialog(onAccept: (Boolean) -> Unit) {
 
 @Composable
 private fun InstructionCard() {
+    // Свёрнута по умолчанию: инструкция нужна один раз, а место занимает всегда.
+    var open by rememberSaveable { mutableStateOf(false) }
     SketchCard {
-        SectionTitle("03", tr("ИНСТРУКЦИЯ", "INSTRUCTIONS", "操作步骤"))
-        val steps = listOf(
-            tr("Войдите в Mi Account на этом телефоне.", "Sign in to Mi Account on this phone.", "在本机登录已获资格的小米账号。"),
-            tr("Выключите целевой телефон и зажмите Громкость− и Питание — он загрузится в fastboot.", "Power the target phone off and hold Volume Down and Power — it boots into fastboot.", "将目标手机关机，长按“音量减 + 电源键”进入 fastboot 模式。"),
-            tr("Подключите его к этому телефону по OTG-кабелю.", "Connect it to this phone with an OTG cable.", "使用 OTG 数据线将目标手机连接到本机。"),
-            tr("Сделайте это до запуска разблокировки: устройство, подключённое заранее, определяется надёжнее.", "Do this before starting the unlock: a device connected in advance is detected more reliably.", "请在开始解锁前先连好手机：提前连接的设备识别更稳定。"),
-            tr("Нажмите «Найти устройство» и разрешите доступ к USB.", "Tap “Find device” and allow USB access.", "点击“查找设备”并授予 USB 访问权限。"),
-            tr("Нажмите «Разблокировать» и подтвердите стирание данных.", "Tap “Unlock” and confirm the data wipe.", "点击“解锁”并确认清除数据。"),
-        )
-        steps.forEachIndexed { i, line ->
-            Row(Modifier.padding(vertical = 3.dp)) {
-                Text("${i + 1}.", color = MiOrange, fontWeight = FontWeight.Black, modifier = Modifier.width(22.dp))
-                Text(line, style = MaterialTheme.typography.bodyMedium)
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                SectionTitle("03", tr("ИНСТРУКЦИЯ", "INSTRUCTIONS", "操作步骤"))
+            }
+            val color = MaterialTheme.colorScheme.onSurface
+            Canvas(Modifier.size(22.dp).rotate(if (open) 180f else 0f)) {
+                drawLine(color, Offset(size.width * .20f, size.height * .38f), Offset(size.width * .50f, size.height * .66f), 3.2f, StrokeCap.Round)
+                drawLine(color, Offset(size.width * .50f, size.height * .66f), Offset(size.width * .80f, size.height * .38f), 3.2f, StrokeCap.Round)
+            }
+        }
+        if (open) {
+            val steps = listOf(
+                tr("Войдите в Mi Account на этом телефоне.", "Sign in to Mi Account on this phone.", "在本机登录已获资格的小米账号。"),
+                tr("Выключите целевой телефон и зажмите Громкость− и Питание — он загрузится в fastboot.", "Power the target phone off and hold Volume Down and Power — it boots into fastboot.", "将目标手机关机，长按“音量减 + 电源键”进入 fastboot 模式。"),
+                tr("Подключите его к этому телефону по OTG-кабелю.", "Connect it to this phone with an OTG cable.", "使用 OTG 数据线将目标手机连接到本机。"),
+                tr("Сделайте это до запуска разблокировки: устройство, подключённое заранее, определяется надёжнее.", "Do this before starting the unlock: a device connected in advance is detected more reliably.", "请在开始解锁前先连好手机：提前连接的设备识别更稳定。"),
+                tr("Нажмите «Найти устройство» и разрешите доступ к USB.", "Tap “Find device” and allow USB access.", "点击“查找设备”并授予 USB 访问权限。"),
+                tr("Нажмите «Разблокировать» и подтвердите стирание данных.", "Tap “Unlock” and confirm the data wipe.", "点击“解锁”并确认清除数据。"),
+            )
+            steps.forEachIndexed { i, line ->
+                Row(Modifier.padding(top = if (i == 0) 2.dp else 0.dp, bottom = 3.dp)) {
+                    Text("${i + 1}.", color = MiOrange, fontWeight = FontWeight.Black, modifier = Modifier.width(22.dp))
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }
@@ -536,32 +557,7 @@ private fun UnlockSettingsScreen(
             item {
                 SketchCard {
                     SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = { onLanguage("ru") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (language == "ru") MiOrangeSoft else Color.Transparent,
-                            ),
-                        ) { Text("🇷🇺", fontSize = 22.sp) }
-                        OutlinedButton(
-                            onClick = { onLanguage("en") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (language == "en") MiOrangeSoft else Color.Transparent,
-                            ),
-                        ) { Text("🇬🇧", fontSize = 22.sp) }
-                        OutlinedButton(
-                            onClick = { onLanguage("zh") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (language == "zh") MiOrangeSoft else Color.Transparent,
-                            ),
-                        ) { Text("🇨🇳", fontSize = 22.sp) }
-                    }
+                    LanguagePicker(language, onSelect = onLanguage)
                 }
             }
             item {

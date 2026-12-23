@@ -111,6 +111,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.miunlock.app.domain.ProxyType
 import com.miunlock.app.data.DebugLog
+import com.miunlock.app.data.NetworkConditions
 import com.miunlock.app.ui.theme.MiUnlockTheme
 import com.miunlock.app.ui.BackArrow
 import com.miunlock.app.ui.LocalLanguage
@@ -180,25 +181,35 @@ fun MiUnlockScreen(state: AppState, dispatch: (AppIntent) -> Unit, onHome: () ->
                 })
                 return@Box
             }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item { Header(onHome = onHome, onConsole = { showConsole = true },
-                    onSettings = { showSettings = true },
-                    onGitHub = { openLink(context, REPO_URL) },
-                    onForum = { openLink(context, FORUM_URL) }) }
-                item { DualClockCard() }
-                item { StatusCard(state) }
-                item { SchedulerCard(state, dispatch) }
-                item {
-                    AccountCard(
-                        state = state,
-                        onLogin = { context.startActivity(Intent(context, MiLoginActivity::class.java).putExtra("language", state.settings.language)) },
+            Column(Modifier.fillMaxSize()) {
+                AppTopBar(
+                    title = tr("Заявка", "Application", "申请"),
+                    onBack = onHome,
+                ) {
+                    ModeActions(
+                        onConsole = { showConsole = true },
+                        onSettings = { showSettings = true },
+                        onGitHub = { openLink(context, REPO_URL) },
+                        onForum = { openLink(context, FORUM_URL) },
                     )
                 }
-                item { Spacer(Modifier.height(24.dp)) }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    item { DualClockCard() }
+                    item { StatusCard(state) }
+                    item { NetworkCard(state) }
+                    item { SchedulerCard(state, dispatch) }
+                    item {
+                        AccountCard(
+                            state = state,
+                            onLogin = { context.startActivity(Intent(context, MiLoginActivity::class.java).putExtra("language", state.settings.language)) },
+                        )
+                    }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
         }
     }
@@ -222,25 +233,46 @@ fun MiUnlockScreen(state: AppState, dispatch: (AppIntent) -> Unit, onHome: () ->
     }
 }
 
+/**
+ * Проверка сети перед подачей: VPN и приватный DNS Xiaomi может принять за
+ * чужой маршрут и отказать в заявке. Показывается, только пока что-то не так.
+ */
 @Composable
-private fun Header(
-    onHome: () -> Unit = {},
-    onConsole: () -> Unit,
-    onSettings: () -> Unit,
-    onGitHub: () -> Unit,
-    onForum: () -> Unit,
-) {
-    // Заголовок не пишем: длинное имя не влезает в строку и выдавливает значки.
-    // Порядок значков тот же, что в режиме разблокировки.
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onHome) { BackArrow() }
-        Spacer(Modifier.weight(1f))
-        ForumButton(onClick = onForum)
-        GithubButton(onClick = onGitHub)
-        IconButton(onClick = onConsole) {
-            ConsoleIcon(MaterialTheme.colorScheme.onSurface)
+private fun NetworkCard(state: AppState) {
+    val context = LocalContext.current
+    val proxy = state.settings.proxy
+    var conditions by remember { mutableStateOf(NetworkConditions.read(context, proxy)) }
+    LaunchedEffect(proxy) {
+        while (true) {
+            conditions = NetworkConditions.read(context, proxy)
+            delay(1_000)
         }
-        IconButton(onClick = onSettings) { GearIcon() }
+    }
+    if (conditions.isGood) return
+    SketchCard {
+        SectionTitle("!", tr("ПРОВЕРЬТЕ СЕТЬ", "CHECK YOUR NETWORK", "请检查网络"))
+        val problems = buildList {
+            if (conditions.offline) add(tr("нет подключения к интернету", "no internet connection", "没有网络连接"))
+            if (conditions.vpn) add(tr("включён VPN", "VPN is on", "已开启 VPN"))
+            if (conditions.privateDns) add(tr("включён приватный DNS", "private DNS is on", "已开启私人 DNS"))
+        }
+        problems.forEach { line ->
+            Text(
+                "— $line",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            tr(
+                "Перед подачей отключите это: через VPN и приватный DNS Xiaomi может отклонить заявку.",
+                "Turn it off before submitting: Xiaomi may reject an application made over VPN or private DNS.",
+                "提交前请关闭：通过 VPN 或私人 DNS 提交的申请可能会被小米拒绝。",
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -288,6 +320,7 @@ private fun DualClockCard() {
         when (LocalLanguage.current) {
             "en" -> Locale.US
             "zh" -> Locale.SIMPLIFIED_CHINESE
+            "uk" -> Locale("uk")
             else -> Locale("ru")
         },
     )
@@ -521,6 +554,7 @@ private fun phaseTitle(phase: RunPhase) = when (phase) {
 
 private fun localizedMessage(message: String, language: String): String {
     if (language == "zh") return localizedMessageZh(message)
+    if (language == "uk") return Ukrainian.message(message)
     if (language != "en") return message
     if (message.contains(". Смещение: ")) {
         val (status, measurement) = message.split(". Смещение: ", limit = 2)

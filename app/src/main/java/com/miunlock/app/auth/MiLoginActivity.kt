@@ -241,9 +241,13 @@ class MiLoginActivity : ComponentActivity() {
             codeSent = false
             retryMethod = method
             status = t(
-                "Xiaomi не отправил код: слишком частые попытки. Подождите $wait с и нажмите «Получить код снова».",
-                "Xiaomi did not send the code: too many attempts. Wait $wait s and tap Send code again.",
-                "小米未发送验证码：操作过于频繁。请等待 $wait 秒后点击“重新获取验证码”。",
+                "Xiaomi не отправил код: слишком частые попытки. Подождите ",
+                "Xiaomi did not send the code: too many attempts. Wait ",
+                "小米未发送验证码：操作过于频繁。请等待 ",
+            ) + "$wait" + t(
+                " с и нажмите «Получить код снова».",
+                " s and tap Send code again.",
+                " 秒后点击“重新获取验证码”。",
             )
             return
         }
@@ -488,10 +492,10 @@ class MiLoginActivity : ComponentActivity() {
     private fun friendlyError(prefix: String, error: Exception): String {
         val message = error.message.orEmpty()
         return if (message.contains("Unable to resolve host", ignoreCase = true)) {
-            t(
-                "$prefix: нет DNS-соединения с account.xiaomi.com. Проверьте интернет и повторите.",
-                "$prefix: no DNS connection to account.xiaomi.com. Check the internet and retry.",
-                "$prefix: 无法连接到 account.xiaomi.com（DNS 解析失败），请检查网络后重试。",
+            prefix + t(
+                ": нет DNS-соединения с account.xiaomi.com. Проверьте интернет и повторите.",
+                ": no DNS connection to account.xiaomi.com. Check the internet and retry.",
+                "：无法连接到 account.xiaomi.com（DNS 解析失败），请检查网络后重试。",
             )
         } else "$prefix: $message"
     }

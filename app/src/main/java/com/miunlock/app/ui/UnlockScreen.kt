@@ -82,8 +82,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Текст на доступных языках: выбор делается при отрисовке, а не при записи. */
-data class Bilingual(val ru: String, val en: String, val zh: String = en) {
-    fun pick(language: String): String = pickLang(language, ru, en, zh)
+data class Bilingual(val ru: String, val en: String, val zh: String = en, val uk: String? = null) {
+    fun pick(language: String): String =
+        if (language == "uk" && uk != null) uk else pickLang(language, ru, en, zh)
     val isEmpty: Boolean get() = ru.isEmpty() && en.isEmpty() && zh.isEmpty()
 }
 
@@ -479,6 +480,7 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
                         "Остановлено на шаге ${outcome.step.name}",
                         "Stopped at ${outcome.step.name}",
                         "在步骤 ${outcome.step.name} 停止",
+                        uk = "Зупинено на кроці ${outcome.step.name}",
                     ),
                     error = outcome.message,
                     errorCode = outcome.code,

@@ -9,6 +9,7 @@ val LocalLanguage = staticCompositionLocalOf { defaultLanguage() }
 fun pickLang(language: String, ru: String, en: String, zh: String = en): String = when (language) {
     "en" -> en
     "zh" -> zh
+    "uk" -> Ukrainian.translate(ru) ?: en
     else -> ru
 }
 
