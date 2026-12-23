@@ -150,61 +150,52 @@ fun HomeScreen(
                 GithubButton(onClick = onGitHub)
             }
 
-            // Шапка и низ закреплены, середина занимает остаток высоты.
-            // Пока карточки влезают — они по центру, как раньше; когда нет
-            // (раскрытый список на маленьком экране) — прокручиваются.
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-                val area = maxHeight
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .heightIn(min = area),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    SketchCard {
-                        SectionTitle("01", tr("ПОДАЧА ЗАЯВКИ", "UNLOCK APPLICATION", "申请解锁资格"))
-                        Text(
-                            tr(
-                                "Вход в Mi Account, проверка аккаунта и отправка заявки на разблокировку.",
-                                "Mi Account sign-in, account check and sending the unlock application.",
-                                "登录小米账号、检查账号状态并自动提交解锁申请。",
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = onApply,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
-                            shape = RoundedCornerShape(14.dp),
-                        ) { Text(tr("ПОДАТЬ ЗАЯВКУ", "SUBMIT APPLICATION", "前往申请")) }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    SketchCard {
-                        SectionTitle("02", tr("РАЗБЛОКИРОВКА ЗАГРУЗЧИКА", "BOOTLOADER UNLOCK", "解锁 Bootloader"))
-                        Text(
-                            tr(
-                                "Разблокируйте телефон прямо с этого телефона: подключите его по OTG-кабелю. Компьютер не нужен.",
-                                "Unlock a phone right from this phone: connect it with an OTG cable. No computer needed.",
-                                "直接用本机解锁另一台手机：通过 OTG 数据线连接，无需电脑。",
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = onUnlock,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                        ) { Text(tr("ПЕРЕЙТИ К РАЗБЛОКИРОВКЕ", "GO TO UNLOCK", "前往解锁")) }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    ThanksCard()
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SketchCard {
+                    SectionTitle("01", tr("ПОДАЧА ЗАЯВКИ", "UNLOCK APPLICATION", "申请解锁资格"))
+                    Text(
+                        tr(
+                            "Вход в Mi Account, проверка аккаунта и отправка заявки на разблокировку.",
+                            "Mi Account sign-in, account check and sending the unlock application.",
+                            "登录小米账号、检查账号状态并自动提交解锁申请。",
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = onApply,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MiOrange),
+                        shape = RoundedCornerShape(14.dp),
+                    ) { Text(tr("ПОДАТЬ ЗАЯВКУ", "SUBMIT APPLICATION", "前往申请")) }
                 }
+
+                SketchCard {
+                    SectionTitle("02", tr("РАЗБЛОКИРОВКА ЗАГРУЗЧИКА", "BOOTLOADER UNLOCK", "解锁 Bootloader"))
+                    Text(
+                        tr(
+                            "Разблокируйте телефон прямо с этого телефона: подключите его по OTG-кабелю. Компьютер не нужен.",
+                            "Unlock a phone right from this phone: connect it with an OTG cable. No computer needed.",
+                            "直接用本机解锁另一台手机：通过 OTG 数据线连接，无需电脑。",
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onUnlock,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                    ) { Text(tr("ПЕРЕЙТИ К РАЗБЛОКИРОВКЕ", "GO TO UNLOCK", "前往解锁")) }
+                }
+
+                ThanksCard()
             }
 
             Column(Modifier.fillMaxWidth()) {

@@ -130,8 +130,8 @@ internal fun UnlockScreenContent(
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
                         AccountStateCard(session = state.session, onLogin = onLogin)
@@ -144,7 +144,6 @@ internal fun UnlockScreenContent(
                         )
                     }
                     item { InstructionCard() }
-                    item { Spacer(Modifier.height(24.dp)) }
                 }
             }
         }

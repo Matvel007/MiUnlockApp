@@ -198,8 +198,12 @@ fun MiUnlockScreen(state: AppState, dispatch: (AppIntent) -> Unit, onHome: () ->
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item { DualClockCard() }
-                    item { StatusCard(state) }
-                    item { NetworkCard(state) }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            StatusCard(state)
+                            NetworkCard(state)
+                        }
+                    }
                     item { SchedulerCard(state, dispatch) }
                     item {
                         AccountCard(
@@ -207,7 +211,6 @@ fun MiUnlockScreen(state: AppState, dispatch: (AppIntent) -> Unit, onHome: () ->
                             onLogin = { context.startActivity(Intent(context, MiLoginActivity::class.java).putExtra("language", state.settings.language)) },
                         )
                     }
-                    item { Spacer(Modifier.height(24.dp)) }
                 }
             }
         }
@@ -440,24 +443,6 @@ private fun AccountCard(
                 )
             }
         }
-        Text(
-            if (state.hasDeviceToken) {
-                tr(
-                    "Остаток ожидания читается по сохранённому токену телефона — подключать его не нужно.",
-                    "The remaining waiting time is read from the saved device token — no need to reconnect the phone.",
-                    "剩余等待时间可通过已保存的设备令牌读取，无需重新连接手机。",
-                )
-            } else {
-                tr(
-                    "Чтобы видеть остаток ожидания, один раз подключите телефон в fastboot в режиме разблокировки.",
-                    "To see the remaining waiting time, connect the phone in fastboot once in the unlock mode.",
-                    "如需查看剩余等待时间，请在解锁模式下将手机进入 fastboot 连接一次。",
-                )
-            },
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.padding(top = 4.dp),
-        )
     }
 }
 
