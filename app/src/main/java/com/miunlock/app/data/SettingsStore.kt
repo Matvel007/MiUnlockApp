@@ -10,6 +10,7 @@ import com.miunlock.app.domain.Credentials
 import com.miunlock.app.domain.ProxySettings
 import com.miunlock.app.domain.ProxyType
 import com.miunlock.app.domain.SubmitTiming
+import com.miunlock.app.domain.TimingFormula
 import com.miunlock.app.domain.UserSettings
 import com.miunlock.app.domain.defaultLanguage
 import kotlinx.coroutines.flow.Flow
@@ -42,11 +43,19 @@ class SettingsStore(private val context: Context) {
         val hideRetryLaterHint = booleanPreferencesKey("hide_retry_later_hint")
         val wasRunning = booleanPreferencesKey("was_running")
         val delayVersion = intPreferencesKey("delay_version")
+        val timingFormula = stringPreferencesKey("timing_formula")
     }
+
+    private fun defaultDelay(formula: TimingFormula): Int =
+        if (formula == TimingFormula.LEGACY) SubmitTiming.LEGACY_DEFAULT_ADVANCE_MS
+        else SubmitTiming.NEW_DEFAULT_ADVANCE_MS
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { p ->
         val proxyType = runCatching { ProxyType.valueOf(p[Keys.proxyType] ?: ProxyType.NONE.name) }
             .getOrDefault(ProxyType.NONE)
+        val timingFormula = runCatching {
+            TimingFormula.valueOf(p[Keys.timingFormula] ?: TimingFormula.LEGACY.name)
+        }.getOrDefault(TimingFormula.LEGACY)
         val legacyProxy = ProxySettings(
             type = proxyType,
             host = p[Keys.proxyHost].orEmpty(),
@@ -62,10 +71,11 @@ class SettingsStore(private val context: Context) {
                 versionCode = p[Keys.versionCode] ?: 500411,
                 userId = p[Keys.userId].orEmpty(),
             ),
-            // Старая формула смещения считала «раньше полуночи» — такие сохранённые
-            // значения опасны, поэтому один раз сбрасываем на значение по умолчанию.
-            delayMs = (if ((p[Keys.delayVersion] ?: 0) >= 2) p[Keys.delayMs] ?: SubmitTiming.DEFAULT_ADVANCE_MS
-            else SubmitTiming.DEFAULT_ADVANCE_MS).coerceIn(0, 10_000),
+            // Значение прошлой формулы сбрасываем только при миграции старого
+            // хранилища; выбор формулы теперь явный и живёт в timing_formula.
+            delayMs = (if ((p[Keys.delayVersion] ?: 0) >= 2) p[Keys.delayMs] ?: defaultDelay(timingFormula)
+            else defaultDelay(timingFormula)).coerceIn(0, 10_000),
+            timingFormula = timingFormula,
             proxyType = proxyType,
             httpProxy = ProxySettings(
                 type = ProxyType.HTTP,
@@ -93,6 +103,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.userId] = settings.credentials.userId
             p[Keys.delayMs] = settings.delayMs.coerceIn(0, 10_000)
             p[Keys.delayVersion] = 2
+            p[Keys.timingFormula] = settings.timingFormula.name
             p[Keys.proxyType] = settings.proxyType.name
             p[Keys.httpProxyHost] = settings.httpProxy.host.trim()
             p[Keys.httpProxyPort] = settings.httpProxy.port.coerceIn(0, 65535)

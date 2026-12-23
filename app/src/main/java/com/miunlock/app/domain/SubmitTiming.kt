@@ -15,7 +15,16 @@ object SubmitTiming {
     const val LANDING_MS = 40
 
     /** Смещение по умолчанию, пока RTT не измерен. */
-    const val DEFAULT_ADVANCE_MS = 60
+    const val NEW_DEFAULT_ADVANCE_MS = 60
+
+    /** Старая схема: её значение по умолчанию до первого замера. */
+    const val LEGACY_DEFAULT_ADVANCE_MS = 500
+
+    /** Старая формула не опускается ниже этого шага. */
+    const val LEGACY_MIN_ADVANCE_MS = 50
+
+    /** Запас старой формулы, миллисекунды. */
+    const val LEGACY_SAFETY_MARGIN_MS = 50
 
     const val MAX_ADVANCE_MS = 3_000
 

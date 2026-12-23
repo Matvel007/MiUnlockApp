@@ -15,6 +15,9 @@ data class Credentials(
 
 enum class ProxyType { NONE, HTTP }
 
+/** Формула расчёта смещения: старая проверенная или новая «после полуночи». */
+enum class TimingFormula { LEGACY, NEW }
+
 data class ProxySettings(
     val type: ProxyType = ProxyType.NONE,
     val host: String = "",
@@ -28,7 +31,8 @@ data class ProxySettings(
 
 data class UserSettings(
     val credentials: Credentials = Credentials(),
-    val delayMs: Int = SubmitTiming.DEFAULT_ADVANCE_MS,
+    val delayMs: Int = SubmitTiming.LEGACY_DEFAULT_ADVANCE_MS,
+    val timingFormula: TimingFormula = TimingFormula.LEGACY,
     val proxyType: ProxyType = ProxyType.NONE,
     val httpProxy: ProxySettings = ProxySettings(type = ProxyType.HTTP),
     val autoResume: Boolean = false,
@@ -103,6 +107,7 @@ sealed interface AppIntent {
     data class SetToken(val value: String) : AppIntent
     data class SetDeviceId(val value: String) : AppIntent
     data class SetDelay(val value: Int) : AppIntent
+    data class SetTimingFormula(val value: TimingFormula) : AppIntent
     data class SetProxyType(val value: ProxyType) : AppIntent
     data class SetProxyHost(val value: String) : AppIntent
     data class SetProxyPort(val value: String) : AppIntent

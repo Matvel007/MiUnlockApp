@@ -1,5 +1,6 @@
 package com.miunlock.app.data
 
+import com.miunlock.app.domain.TimingFormula
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -146,12 +147,27 @@ class XiaomiApiTest {
     fun testRecommendedDelayLandsAfterMidnight() {
         val api = XiaomiApi()
         // RTT 183 мс: половина 91 мс минус запас 40 -> 50 мс, приход ~+41 мс после полуночи.
-        assertEquals(50, api.recommendedDelay(listOf(183.0, 251.0, 236.0, 294.0, 201.0, 246.0, 246.0)))
+        assertEquals(50, api.recommendedDelay(listOf(183.0, 251.0, 236.0, 294.0, 201.0, 246.0, 246.0), TimingFormula.NEW))
         // Медленнее сеть — больше можно стартовать заранее.
-        assertEquals(150, api.recommendedDelay(listOf(400.0)))
+        assertEquals(150, api.recommendedDelay(listOf(400.0), TimingFormula.NEW))
         // Быстрая сеть: смещение 0, заявка уйдёт в 00:00 и дойдёт уже после полуночи.
-        assertEquals(0, api.recommendedDelay(listOf(50.0)))
+        assertEquals(0, api.recommendedDelay(listOf(50.0), TimingFormula.NEW))
         // Нет замеров — значение по умолчанию.
-        assertEquals(60, api.recommendedDelay(emptyList()))
+        assertEquals(60, api.recommendedDelay(emptyList(), TimingFormula.NEW))
+    }
+
+    /** Старая формула должна совпадать с прежней реализацией из main. */
+    @Test
+    fun testLegacyRecommendedDelayMatchesOldRelease() {
+        val api = XiaomiApi()
+        // RTT 205–307 мс, как на waydroid: старая формула давала 200 мс.
+        assertEquals(200, api.recommendedDelay(listOf(307.0, 307.0, 220.0, 205.0, 220.0, 275.0, 208.0), TimingFormula.LEGACY))
+        // Домашний RTT 306 мс: 250 мс.
+        assertEquals(250, api.recommendedDelay(listOf(615.0, 306.0, 512.0, 307.0, 306.0, 306.0, 306.0), TimingFormula.LEGACY))
+        // Медленная сеть 800 мс: половина 400 + разброс + запас -> 450–500 мс.
+        val slow = api.recommendedDelay(listOf(841.0, 785.0, 839.0, 773.0, 857.0, 825.0, 832.0), TimingFormula.LEGACY)
+        assertTrue(slow == 450 || slow == 500)
+        // Нет замеров — старое значение по умолчанию 500 мс.
+        assertEquals(500, api.recommendedDelay(emptyList(), TimingFormula.LEGACY))
     }
 }

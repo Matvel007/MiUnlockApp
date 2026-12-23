@@ -7,6 +7,7 @@ import com.miunlock.app.domain.AppIntent
 import com.miunlock.app.domain.AppState
 import com.miunlock.app.domain.Credentials
 import com.miunlock.app.domain.RunPhase
+import com.miunlock.app.domain.TimingFormula
 import com.miunlock.app.data.AuthDump
 import com.miunlock.app.data.DebugLog
 import com.miunlock.app.unlock.AccountStatus
@@ -81,6 +82,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             is AppIntent.SetToken -> drafts.value = drafts.value.copy(token = intent.value)
             is AppIntent.SetDeviceId -> drafts.value = drafts.value.copy(deviceId = intent.value)
             is AppIntent.SetDelay -> updateSettings { copy(delayMs = intent.value.coerceIn(0, 10_000)) }
+            is AppIntent.SetTimingFormula -> updateSettings { copy(timingFormula = intent.value) }
             is AppIntent.SetProxyType -> updateSettings { copy(proxyType = intent.value) }.also { proxyStatus.value = "Прокси не проверен" }
             is AppIntent.SetProxyHost -> updateProxy { copy(host = intent.value) }
             is AppIntent.SetProxyPort -> updateProxy { copy(port = intent.value.toIntOrNull() ?: 0) }
@@ -144,11 +146,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         try {
             DebugLog.setAuthDump(AuthDump.forApply(credentials, savedSettings.proxy))
-            val check = app.container.api.measureState(credentials, savedSettings.proxy)
+            val check = app.container.api.measureState(credentials, savedSettings.proxy, savedSettings.timingFormula)
             app.container.settingsStore.save(savedSettings.copy(delayMs = check.recommendedDelayMs))
             if (savedSettings.proxy.isEnabled) proxyStatus.value = "Прокси подключён"
             DebugLog.add("RTT: ${check.samplesMs.joinToString(", ")} мс")
-            DebugLog.add("Смещение: ${check.recommendedDelayMs} мс (быстрый RTT / 2 − запас)")
+            val formulaLabel = when (savedSettings.timingFormula) {
+                TimingFormula.NEW -> "быстрый RTT / 2 − запас"
+                TimingFormula.LEGACY -> "быстрая половина RTT / 2 + запас"
+            }
+            DebugLog.add("Смещение: ${check.recommendedDelayMs} мс ($formulaLabel)")
 
             // Часы знает только unlock-сервер и только по токену устройства.
             // Нет токена — не гадаем, показываем одно смещение.

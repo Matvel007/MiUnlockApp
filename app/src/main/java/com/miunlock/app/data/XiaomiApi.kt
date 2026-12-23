@@ -7,6 +7,7 @@ import com.miunlock.app.domain.FollowUp
 import com.miunlock.app.domain.ProxySettings
 import com.miunlock.app.domain.StateResult
 import com.miunlock.app.domain.SubmitTiming
+import com.miunlock.app.domain.TimingFormula
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -20,6 +21,8 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
     private val stateUrl = "$baseUrl/bbs/api/global/user/bl-switch/state"
@@ -142,6 +145,7 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
     suspend fun measureState(
         credentials: Credentials,
         proxy: ProxySettings,
+        formula: TimingFormula,
     ): ConnectionCheck = withContext(Dispatchers.IO) {
         require(proxy.isValid) { "Укажите корректные адрес и порт прокси" }
         // Первый запрос открывает соединение; дальше RTT меряем по открытому.
@@ -155,7 +159,7 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
         }
         ConnectionCheck(
             state = state,
-            recommendedDelayMs = recommendedDelay(samples),
+            recommendedDelayMs = recommendedDelay(samples, formula),
             averageRttMs = samples.average().toInt(),
             samplesMs = samples.map { it.toInt() },
         )
@@ -211,8 +215,34 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
      * раньше полуночи, чтобы прийти на сервер на [SubmitTiming.LANDING_MS] позже
      * неё, а не раньше. Округление вниз — лишний запас в сторону «позже».
      */
-    internal fun recommendedDelay(samples: List<Double>): Int {
-        val fastest = samples.minOrNull() ?: return SubmitTiming.DEFAULT_ADVANCE_MS
+    internal fun recommendedDelay(samples: List<Double>, formula: TimingFormula): Int =
+        when (formula) {
+            TimingFormula.NEW -> newRecommendedDelay(samples)
+            TimingFormula.LEGACY -> legacyRecommendedDelay(samples)
+        }
+
+    /**
+     * Старая формула из релиза: быстрая половина замеров, половина RTT плюс
+     * разброс и запас 50 мс, округление вверх. Может прийти до полуночи.
+     */
+    private fun legacyRecommendedDelay(samples: List<Double>): Int {
+        if (samples.isEmpty()) return SubmitTiming.LEGACY_DEFAULT_ADVANCE_MS
+        val fastest = samples.sorted().take((samples.size + 1) / 2)
+        val average = fastest.average()
+        val deviation = if (fastest.size > 1) {
+            sqrt(fastest.sumOf { (it - average) * (it - average) } / (fastest.size - 1))
+        } else 0.0
+        val raw = (average / 2 + deviation + SubmitTiming.LEGACY_SAFETY_MARGIN_MS)
+            .coerceIn(
+                SubmitTiming.LEGACY_MIN_ADVANCE_MS.toDouble(),
+                SubmitTiming.MAX_ADVANCE_MS.toDouble(),
+            )
+        val step = SubmitTiming.ADVANCE_STEP_MS.toDouble()
+        return (ceil(raw / step) * step).toInt()
+    }
+
+    private fun newRecommendedDelay(samples: List<Double>): Int {
+        val fastest = samples.minOrNull() ?: return SubmitTiming.NEW_DEFAULT_ADVANCE_MS
         val advance = fastest / 2 - SubmitTiming.LANDING_MS
         val clamped = advance.coerceIn(0.0, SubmitTiming.MAX_ADVANCE_MS.toDouble())
         val step = SubmitTiming.ADVANCE_STEP_MS.toDouble()
