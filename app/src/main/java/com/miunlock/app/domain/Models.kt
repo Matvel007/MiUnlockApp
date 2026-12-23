@@ -28,7 +28,7 @@ data class ProxySettings(
 
 data class UserSettings(
     val credentials: Credentials = Credentials(),
-    val delayMs: Int = 500,
+    val delayMs: Int = SubmitTiming.DEFAULT_ADVANCE_MS,
     val proxyType: ProxyType = ProxyType.NONE,
     val httpProxy: ProxySettings = ProxySettings(type = ProxyType.HTTP),
     val autoResume: Boolean = false,

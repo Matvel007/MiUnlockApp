@@ -452,7 +452,7 @@ fun localizedDebugMessage(message: String, language: String): String {
             message == "Xiaomi state request через без прокси" -> "直连请求小米账号状态（无代理）"
             message.startsWith("Смещение: ") -> message
                 .replace("Смещение", "提前量")
-                .replace("быстрая половина RTT / 2 + запас", "较快半数 RTT / 2 + 余量")
+                .replace("быстрый RTT / 2 − запас", "最短 RTT / 2 − 余量")
                 .replace("мс", "ms")
             message.startsWith("Сервис: ") -> message
                 .replace("Сервис:", "服务：")
@@ -481,7 +481,7 @@ fun localizedDebugMessage(message: String, language: String): String {
             message == "Xiaomi state request через без прокси" -> "Запит стану Xiaomi без проксі"
             message.startsWith("Смещение: ") -> message
                 .replace("Смещение", "Випередження")
-                .replace("быстрая половина RTT / 2 + запас", "швидка половина RTT / 2 + запас")
+                .replace("быстрый RTT / 2 − запас", "швидкий RTT / 2 − запас")
             message.startsWith("Сервис: ") -> message
                 .replace("Сервис:", "Служба:")
                 .replace("Проверяю состояние аккаунта…", "Перевіряю стан акаунта…")
@@ -512,7 +512,7 @@ fun localizedDebugMessage(message: String, language: String): String {
         message == "Xiaomi state request через без прокси" -> "Xiaomi state request without proxy"
         message.startsWith("Смещение: ") -> message
             .replace("Смещение", "Advance")
-            .replace("быстрая половина RTT / 2 + запас", "fastest half RTT / 2 + margin")
+            .replace("быстрый RTT / 2 − запас", "fastest RTT / 2 − margin")
         message.startsWith("Проверка завершена: ") -> message
             .replace("Проверка завершена", "Check complete")
             .replace("смещение", "advance")

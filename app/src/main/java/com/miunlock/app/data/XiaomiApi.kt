@@ -6,6 +6,7 @@ import com.miunlock.app.domain.Credentials
 import com.miunlock.app.domain.FollowUp
 import com.miunlock.app.domain.ProxySettings
 import com.miunlock.app.domain.StateResult
+import com.miunlock.app.domain.SubmitTiming
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -19,8 +20,6 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.time.Instant
 import java.util.concurrent.TimeUnit
-import kotlin.math.ceil
-import kotlin.math.sqrt
 
 class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
     private val stateUrl = "$baseUrl/bbs/api/global/user/bl-switch/state"
@@ -207,13 +206,17 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
         return builder.build()
     }
 
-    private fun recommendedDelay(samples: List<Double>): Int {
-        val fastest = samples.sorted().take((samples.size + 1) / 2)
-        val average = fastest.average()
-        val deviation = if (fastest.size > 1) sqrt(fastest.sumOf { (it - average) * (it - average) } / (fastest.size - 1)) else 0.0
-        // A request reaches Xiaomi roughly halfway through RTT. Use only the fast half of samples
-        // so a one-off slow response cannot push the submission too far ahead of midnight.
-        return (ceil((average / 2 + deviation + SAFETY_MARGIN_MS).coerceIn(MIN_DELAY_MS.toDouble(), MAX_DELAY_MS.toDouble()) / DELAY_STEP_MS) * DELAY_STEP_MS).toInt()
+    /**
+     * Смещение считается от самого быстрого RTT: запрос стартует на столько
+     * раньше полуночи, чтобы прийти на сервер на [SubmitTiming.LANDING_MS] позже
+     * неё, а не раньше. Округление вниз — лишний запас в сторону «позже».
+     */
+    internal fun recommendedDelay(samples: List<Double>): Int {
+        val fastest = samples.minOrNull() ?: return SubmitTiming.DEFAULT_ADVANCE_MS
+        val advance = fastest / 2 - SubmitTiming.LANDING_MS
+        val clamped = advance.coerceIn(0.0, SubmitTiming.MAX_ADVANCE_MS.toDouble())
+        val step = SubmitTiming.ADVANCE_STEP_MS.toDouble()
+        return ((clamped / step).toInt() * step).toInt()
     }
 
     private fun Request.Builder.headers(c: Credentials): Request.Builder = apply {
@@ -319,12 +322,8 @@ class XiaomiApi(baseUrl: String = "https://sgp-api.buy.mi.com") {
 
         /** Сервер рассмотрел запрос и отказал: та же заявка повторно даст то же самое. */
         private val REJECTED_CODES = setOf(100001, 100002, CODE_BANNED)
-        private const val CHECK_SAMPLES = 7
         private const val WARM_SAMPLES = 4
-        private const val MIN_DELAY_MS = 50
-        private const val MAX_DELAY_MS = 3_000
-        private const val DELAY_STEP_MS = 50
-        private const val SAFETY_MARGIN_MS = 50
+        private const val CHECK_SAMPLES = 7
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }

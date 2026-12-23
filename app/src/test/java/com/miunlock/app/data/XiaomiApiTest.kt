@@ -141,4 +141,17 @@ class XiaomiApiTest {
         assertTrue(result.message.contains("is_pass=7"))
         assertTrue(result.message.contains("button_state=9"))
     }
+
+    @Test
+    fun testRecommendedDelayLandsAfterMidnight() {
+        val api = XiaomiApi()
+        // RTT 183 мс: половина 91 мс минус запас 40 -> 50 мс, приход ~+41 мс после полуночи.
+        assertEquals(50, api.recommendedDelay(listOf(183.0, 251.0, 236.0, 294.0, 201.0, 246.0, 246.0)))
+        // Медленнее сеть — больше можно стартовать заранее.
+        assertEquals(150, api.recommendedDelay(listOf(400.0)))
+        // Быстрая сеть: смещение 0, заявка уйдёт в 00:00 и дойдёт уже после полуночи.
+        assertEquals(0, api.recommendedDelay(listOf(50.0)))
+        // Нет замеров — значение по умолчанию.
+        assertEquals(60, api.recommendedDelay(emptyList()))
+    }
 }

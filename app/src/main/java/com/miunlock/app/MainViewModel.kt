@@ -148,7 +148,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             app.container.settingsStore.save(savedSettings.copy(delayMs = check.recommendedDelayMs))
             if (savedSettings.proxy.isEnabled) proxyStatus.value = "Прокси подключён"
             DebugLog.add("RTT: ${check.samplesMs.joinToString(", ")} мс")
-            DebugLog.add("Смещение: ${check.recommendedDelayMs} мс (быстрая половина RTT / 2 + запас)")
+            DebugLog.add("Смещение: ${check.recommendedDelayMs} мс (быстрый RTT / 2 − запас)")
 
             // Часы знает только unlock-сервер и только по токену устройства.
             // Нет токена — не гадаем, показываем одно смещение.

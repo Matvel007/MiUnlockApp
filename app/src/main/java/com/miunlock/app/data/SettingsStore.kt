@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.miunlock.app.domain.Credentials
 import com.miunlock.app.domain.ProxySettings
 import com.miunlock.app.domain.ProxyType
+import com.miunlock.app.domain.SubmitTiming
 import com.miunlock.app.domain.UserSettings
 import com.miunlock.app.domain.defaultLanguage
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +41,7 @@ class SettingsStore(private val context: Context) {
         val language = stringPreferencesKey("language")
         val hideRetryLaterHint = booleanPreferencesKey("hide_retry_later_hint")
         val wasRunning = booleanPreferencesKey("was_running")
+        val delayVersion = intPreferencesKey("delay_version")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { p ->
@@ -60,7 +62,10 @@ class SettingsStore(private val context: Context) {
                 versionCode = p[Keys.versionCode] ?: 500411,
                 userId = p[Keys.userId].orEmpty(),
             ),
-            delayMs = (p[Keys.delayMs] ?: 500).coerceIn(0, 10_000),
+            // Старая формула смещения считала «раньше полуночи» — такие сохранённые
+            // значения опасны, поэтому один раз сбрасываем на значение по умолчанию.
+            delayMs = (if ((p[Keys.delayVersion] ?: 0) >= 2) p[Keys.delayMs] ?: SubmitTiming.DEFAULT_ADVANCE_MS
+            else SubmitTiming.DEFAULT_ADVANCE_MS).coerceIn(0, 10_000),
             proxyType = proxyType,
             httpProxy = ProxySettings(
                 type = ProxyType.HTTP,
@@ -87,6 +92,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.versionCode] = settings.credentials.versionCode
             p[Keys.userId] = settings.credentials.userId
             p[Keys.delayMs] = settings.delayMs.coerceIn(0, 10_000)
+            p[Keys.delayVersion] = 2
             p[Keys.proxyType] = settings.proxyType.name
             p[Keys.httpProxyHost] = settings.httpProxy.host.trim()
             p[Keys.httpProxyPort] = settings.httpProxy.port.coerceIn(0, 65535)
