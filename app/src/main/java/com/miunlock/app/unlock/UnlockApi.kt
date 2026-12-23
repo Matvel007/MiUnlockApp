@@ -38,6 +38,8 @@ class UnlockApi(private val proxy: ProxySettings = ProxySettings()) {
         const val USER_AGENT = "XiaomiPCSuite"
 
         const val ZONE_CHINA = "China"
+        /** Строка-маркер: зона определяется по региону аккаунта при входе. */
+        const val ZONE_AUTO = "auto"
         const val ZONE_SINGAPORE = "Singapore"
         const val ZONE_INDIA = "India"
         const val ZONE_RUSSIA = "Russia"

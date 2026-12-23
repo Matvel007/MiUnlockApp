@@ -27,6 +27,8 @@ data class UnlockSession(
      * привязан именно к нему, поэтому этот адрес пробуем первым.
      */
     val stsDomain: String = "",
+    /** Зона выбирается автоматически по региону аккаунта; false — выбрана вручную. */
+    val zoneAuto: Boolean = true,
 ) {
     /**
      * Признак рабочей сессии. Токен сервиса нужен не всем режимам: запросы
@@ -60,6 +62,7 @@ class UnlockStore(private val context: Context) {
         val deviceId = stringPreferencesKey("unlock_device_id")
         val cookies = stringPreferencesKey("unlock_cookies")
         val zone = stringPreferencesKey("unlock_zone")
+        val zoneAuto = booleanPreferencesKey("unlock_zone_auto")
         val sid = stringPreferencesKey("unlock_sid")
         val stsDomain = stringPreferencesKey("unlock_sts_domain")
         /** Токен устройства из fastboot: по нему статус спрашивается без телефона. */
@@ -94,6 +97,7 @@ class UnlockStore(private val context: Context) {
             zone = p[Keys.zone] ?: UnlockApi.ZONE_SINGAPORE,
             sid = p[Keys.sid].orEmpty(),
             stsDomain = p[Keys.stsDomain].orEmpty(),
+            zoneAuto = p[Keys.zoneAuto] ?: true,
         )
     }
 
@@ -105,6 +109,7 @@ class UnlockStore(private val context: Context) {
             p[Keys.deviceId] = session.deviceId
             p[Keys.cookies] = encodeCookies(session.cookies)
             p[Keys.zone] = session.zone
+            p[Keys.zoneAuto] = session.zoneAuto
             p[Keys.sid] = session.sid
             p[Keys.stsDomain] = session.stsDomain
         }

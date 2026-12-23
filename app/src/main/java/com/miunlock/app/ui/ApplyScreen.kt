@@ -197,6 +197,7 @@ fun MiUnlockScreen(state: AppState, dispatch: (AppIntent) -> Unit, onHome: () ->
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    item { DualClockCard() }
                     item { StatusCard(state) }
                     item { NetworkCard(state) }
                     item { SchedulerCard(state, dispatch) }
@@ -274,13 +275,36 @@ private fun NetworkCard(state: AppState) {
     }
 }
 
-/**
- * Местное и пекинское время одной строкой. Квоту открывает Пекин, но живём
- * мы по местному — раньше под это отводилась целая карточка с крупными
- * цифрами, и из-за неё меню заявки не влезало в экран.
- */
 @Composable
-private fun ClockLine() {
+private fun PencilLogo() {
+    val transition = rememberInfiniteTransition(label = "pencil")
+    val angle by transition.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
+        label = "angle",
+    )
+    Box(
+        Modifier.size(64.dp).rotate(angle).background(MiOrange, RoundedCornerShape(20.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(38.dp)) {
+            val ink = Color.White
+            drawLine(ink, Offset(size.width * .25f, size.height * .78f), Offset(size.width * .75f, size.height * .28f), 7f, StrokeCap.Round)
+            val p = Path().apply {
+                moveTo(size.width * .18f, size.height * .86f)
+                lineTo(size.width * .28f, size.height * .66f)
+                lineTo(size.width * .38f, size.height * .76f)
+                close()
+            }
+            drawPath(p, ink)
+            drawLine(Color(0xFFFFD3B5), Offset(size.width * .68f, size.height * .21f), Offset(size.width * .81f, size.height * .34f), 8f, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun DualClockCard() {
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -290,15 +314,36 @@ private fun ClockLine() {
     }
     val instant = Instant.ofEpochMilli(tick)
     val format = DateTimeFormatter.ofPattern("HH:mm:ss")
-    val local = instant.atZone(ZoneId.systemDefault()).format(format)
-    val beijing = instant.atZone(ZoneId.of("Asia/Shanghai")).format(format)
-    Text(
-        tr("Местное ", "Local ", "本地 ") + local + tr(" · Пекин ", " · Beijing ", " · 北京 ") + beijing,
-        fontFamily = FontFamily.Monospace,
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.padding(top = 8.dp),
+    val date = DateTimeFormatter.ofPattern(
+        "dd MMM, EEE",
+        when (LocalLanguage.current) {
+            "en" -> Locale.US
+            "zh" -> Locale.SIMPLIFIED_CHINESE
+            "uk" -> Locale("uk")
+            else -> Locale("ru")
+        },
     )
+    val localZone = ZoneId.systemDefault()
+    val beijingZone = ZoneId.of("Asia/Shanghai")
+    val local = instant.atZone(localZone)
+    val beijing = instant.atZone(beijingZone)
+
+    SketchCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            ClockBlock(tr("МЕСТНОЕ", "LOCAL", "本地时间"), local.format(format), local.format(date), Modifier.weight(1f))
+            DoodleDivider()
+            ClockBlock(tr("ПЕКИН", "BEIJING", "北京时间"), beijing.format(format), "GMT+8 · ${beijing.format(date)}", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ClockBlock(title: String, time: String, subtitle: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, color = MiOrange, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.4.sp)
+        Text(time, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, fontSize = 24.sp)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
@@ -339,7 +384,6 @@ private fun StatusCard(state: AppState) {
                 }
             }
         }
-        ClockLine()
     }
 }
 
@@ -382,8 +426,8 @@ private fun AccountCard(
         SectionTitle("02", tr("АККАУНТ XIAOMI", "XIAOMI ACCOUNT", "小米账号"))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (state.settings.credentials.isValid) tr("Mi Community подключена", "Mi Community connected", "小米社区已连接")
-                else tr("Нужен вход в Xiaomi Account", "Xiaomi Account sign-in needed", "需要登录小米账号"),
+                if (state.settings.credentials.isValid) tr("Сессия Mi Community подключена", "Mi Community session connected", "小米社区会话已连接")
+                else tr("Войдите через Xiaomi Account, чтобы получить сессию Mi Community.", "Sign in to Xiaomi Account to get a Mi Community session.", "登录小米账号以获取小米社区会话。"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (state.settings.credentials.isValid) Color(0xFF239B56) else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
@@ -396,6 +440,24 @@ private fun AccountCard(
                 )
             }
         }
+        Text(
+            if (state.hasDeviceToken) {
+                tr(
+                    "Остаток ожидания читается по сохранённому токену телефона — подключать его не нужно.",
+                    "The remaining waiting time is read from the saved device token — no need to reconnect the phone.",
+                    "剩余等待时间可通过已保存的设备令牌读取，无需重新连接手机。",
+                )
+            } else {
+                tr(
+                    "Чтобы видеть остаток ожидания, один раз подключите телефон в fastboot в режиме разблокировки.",
+                    "To see the remaining waiting time, connect the phone in fastboot once in the unlock mode.",
+                    "如需查看剩余等待时间，请在解锁模式下将手机进入 fastboot 连接一次。",
+                )
+            },
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 

@@ -297,7 +297,7 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
         var prepared = refresher.refresh(session)
         auth.applySession(prepared.cookies)
         val account = auth.accountZone()
-        if (account.zone.isNotBlank() && account.zone != prepared.zone) {
+        if (account.zone.isNotBlank() && prepared.zoneAuto && account.zone != prepared.zone) {
             DebugLog.add(
                 t("Разблокировка: зона уточнена — ", "Unlock: zone resolved — ") +
                     "${prepared.zone} → ${account.zone} (регион ${account.region})",
@@ -317,7 +317,8 @@ class UnlockViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setZone(zone: String) {
-        val next = state.session.copy(zone = zone)
+        val next = if (zone == UnlockApi.ZONE_AUTO) state.session.copy(zoneAuto = true)
+        else state.session.copy(zone = zone, zoneAuto = false)
         saveSession(next)
     }
 

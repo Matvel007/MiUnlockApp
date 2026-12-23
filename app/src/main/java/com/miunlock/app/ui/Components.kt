@@ -342,19 +342,20 @@ fun ConsoleScreen(onBack: () -> Unit) {
     }
     Box(Modifier.fillMaxSize()) {
         PaperBackground()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Консоль", "Console", "日志"), style = MaterialTheme.typography.displaySmall)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { DebugLog.clear() }) { Text(tr("ОЧИСТИТЬ", "CLEAR", "清空")) }
-                    TextButton(onClick = onBack) { Text(tr("ГОТОВО", "DONE", "完成")) }
+        Column(Modifier.fillMaxSize()) {
+            AppTopBar(
+                title = tr("Консоль", "Console", "日志"),
+                onBack = onBack,
+            ) {
+                TextButton(onClick = { DebugLog.clear() }) {
+                    Text(tr("ОЧИСТИТЬ", "CLEAR", "清空"), fontWeight = FontWeight.Black, color = MiOrange)
                 }
             }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             item {
                 Button(
                     onClick = {
@@ -430,6 +431,7 @@ fun ConsoleScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+            }
             }
         }
     }

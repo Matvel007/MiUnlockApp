@@ -383,6 +383,7 @@ class MiLoginActivity : ComponentActivity() {
                 cookies = login.cookies,
                 sid = SID_UNLOCK,
                 zone = zone,
+                zoneAuto = true,
                 stsDomain = login.stsDomain,
             ),
         )

@@ -14,9 +14,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -138,23 +139,24 @@ fun SettingsScreen(
                     Text(tr("ГОТОВО", "DONE", "完成"), fontWeight = FontWeight.Black, color = MiOrange)
                 }
             }
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    SketchCard {
-                        SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
-                        LanguagePicker(state.settings.language) { dispatch(AppIntent.SetLanguage(it)) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val minHeight = maxHeight
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = minHeight)
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SketchCard {
+                            SectionTitle("01", tr("ЯЗЫК", "LANGUAGE", "语言"))
+                            LanguagePicker(state.settings.language) { dispatch(AppIntent.SetLanguage(it)) }
+                        }
+                        SettingsCard(state, dispatch, onBatterySettings, onNotificationSettings)
+                        ProxyCard(state, dispatch)
                     }
-                }
-                item { SettingsCard(state, dispatch, onBatterySettings, onNotificationSettings) }
-                item { ProxyCard(state, dispatch) }
-                item {
                     Text(
                         "${tr("Версия", "Version", "版本")} ${BuildConfig.VERSION_NAME}",
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         color = MaterialTheme.colorScheme.secondary,
                         textAlign = TextAlign.Center,
                         fontFamily = FontFamily.Monospace,
