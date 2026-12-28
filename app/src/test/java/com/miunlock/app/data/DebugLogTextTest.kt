@@ -83,4 +83,19 @@ class DebugLogTextTest {
         )
         assertTrue(text.indexOf("первое") < text.indexOf("второе"))
     }
+
+    @Test
+    fun `токены в auth dump и событиях не выводятся`() {
+        val text = DebugLog.buildLogText(
+            header = emptyList(),
+            events = listOf(event(LogLevel.INFO, LogTag.API, "apply token=SECRET_EVENT_TOKEN")),
+            authDump = "device.token=SECRET_DEVICE_TOKEN\nSet-Cookie: passToken=SECRET_COOKIE",
+            zone = zone,
+        )
+        assertTrue(!text.contains("SECRET_EVENT_TOKEN"))
+        assertTrue(!text.contains("SECRET_DEVICE_TOKEN"))
+        assertTrue(!text.contains("SECRET_COOKIE"))
+        assertTrue(text.contains("apply token=…"))
+        assertTrue(text.contains("Set-Cookie: …"))
+    }
 }

@@ -6,6 +6,7 @@ import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import com.miunlock.app.data.DebugLog
 import com.miunlock.app.data.LogLevel
+import com.miunlock.app.data.LogSanitizer
 import com.miunlock.app.data.LogTag
 import com.miunlock.app.domain.ProxySettings
 import kotlinx.coroutines.Dispatchers
@@ -165,7 +166,7 @@ class PythonMiAuth(context: Context) {
                 sts!!.optJSONObject(i)?.let { e ->
                     "STS ${e.optString("variant")}: ${e.optInt("status")} → ${e.optString("finalHost")}" +
                         (if (e.optString("wwwAuth").isNotBlank()) " «${e.optString("wwwAuth")}»" else "") +
-                        ", Set-Cookie [${e.optJSONArray("setCookie")?.let { a -> List(a.length()) { a.optString(it) } }?.joinToString().orEmpty()}]"
+                        ", Set-Cookie [${cookieSummary(e.optJSONArray("setCookie"))}]"
                 }
             }
             DebugLog.warn(LogTag.AUTH, "сессия не обновлена: ${result.optString("error")}")
@@ -240,9 +241,7 @@ class PythonMiAuth(context: Context) {
                         DebugLog.warn(LogTag.AUTH, "STS ${e.optString("variant")}: ${e.optString("error")}")
                         continue
                     }
-                    val set = e.optJSONArray("setCookie")?.let { a ->
-                        List(a.length()) { a.optString(it) }
-                    }?.joinToString().orEmpty()
+                    val set = cookieSummary(e.optJSONArray("setCookie"))
                     val sent = e.optJSONArray("sentMasked")?.let { a ->
                         List(a.length()) { a.optString(it) }
                     }?.joinToString().orEmpty()
@@ -260,12 +259,20 @@ class PythonMiAuth(context: Context) {
                             "Location «${e.optString("location")}», тип «${e.optString("contentType")}»",
                     )
                     if (e.optString("body").isNotBlank()) {
-                        DebugLog.add(LogLevel.TRACE, LogTag.AUTH, "  ответ: ${e.optString("body")}")
+                        DebugLog.add(LogLevel.TRACE, LogTag.AUTH, "  ответ: ${LogSanitizer.redact(e.optString("body"))}")
                     }
                     e.optJSONObject("headers")?.let { headers ->
                         val list = headers.keys().asSequence()
                             .sorted()
-                            .map { "$it=${headers.optString(it)}" }
+                            .map { key ->
+                                val value = headers.optString(key)
+                                val name = key.lowercase()
+                                if (name == "set-cookie" || name == "cookie" || name == "authorization") {
+                                    "$key: …"
+                                } else {
+                                    "$key=$value"
+                                }
+                            }
                             .joinToString("; ")
                         if (list.isNotBlank()) {
                             DebugLog.add(LogLevel.TRACE, LogTag.AUTH, "  заголовки: $list")
@@ -367,6 +374,15 @@ class PythonMiAuth(context: Context) {
     private suspend fun call(name: String, vararg args: String): JSONObject = withContext(Dispatchers.IO) {
         JSONObject(module.callAttr(name, *args).toString())
     }
+
+    private fun cookieSummary(values: org.json.JSONArray?): String =
+        values?.let { array ->
+            (0 until array.length()).mapNotNull { index ->
+                val raw = array.optString(index)
+                val name = raw.substringBefore('=', "").trim()
+                if (name.isBlank()) null else "$name:${raw.substringAfter('=', "").length}"
+            }.joinToString(", ")
+        }.orEmpty()
 
     private fun requireOk(result: JSONObject) {
         if (!result.optBoolean("ok")) error(result.optString("error", "Xiaomi error"))

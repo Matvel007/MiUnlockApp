@@ -203,11 +203,18 @@ class FastbootUsb(private val context: Context) {
             DebugLog.error(LogTag.FASTBOOT, "→ $command: запись не прошла, $sent из ${cmd.size}")
             return Result.failure(CommandNotSentException("команда не отправлена: $sent из ${cmd.size}"))
         }
-        return readUntilFinal(timeoutMs)
+        return readUntilFinal(timeoutMs, redactPayload = isTokenCommand(command))
     }
 
+    /** Ответы на эти команды содержат токен устройства — в журнал их тело не пишем. */
+    private fun isTokenCommand(command: String): Boolean =
+        command.contains("token", ignoreCase = true)
+
     /** Читает кадры, копит INFO, возвращает финальный. */
-    fun readUntilFinal(timeoutMs: Int = TIMEOUT_CMD): Result<FastbootResult> {
+    fun readUntilFinal(
+        timeoutMs: Int = TIMEOUT_CMD,
+        redactPayload: Boolean = false,
+    ): Result<FastbootResult> {
         val conn = connection ?: return Result.failure(IllegalStateException("устройство не открыто"))
         val input = epIn ?: return Result.failure(IllegalStateException("нет IN-эндпоинта"))
         val buffer = ByteArray(BUFFER)
@@ -220,10 +227,13 @@ class FastbootUsb(private val context: Context) {
                 return Result.failure(IllegalStateException("нет ответа от загрузчика"))
             }
             if (len < 4) {
-                DebugLog.error(LogTag.FASTBOOT, "← битый кадр: $len байт ${hex(buffer, len)}")
+                DebugLog.error(LogTag.FASTBOOT, "← битый кадр: $len байт ${if (redactPayload) "…" else hex(buffer, len)}")
                 return Result.failure(IllegalStateException("битый кадр: $len байт"))
             }
-            DebugLog.trace(LogTag.FASTBOOT, "← $len байт: ${preview(buffer, len)}")
+            DebugLog.trace(
+                LogTag.FASTBOOT,
+                if (redactPayload) "← $len байт: …" else "← $len байт: ${preview(buffer, len)}",
+            )
             when (val frame = FastbootCodec.parseFrame(buffer, len)) {
                 is FastbootFrame.Info -> info.add(frame.payload)
                 is FastbootFrame.Okay -> return Result.success(

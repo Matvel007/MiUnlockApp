@@ -1,15 +1,37 @@
 package com.miunlock.app.data
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
 import com.miunlock.app.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** Хранилище журнала. Вынесено интерфейсом, чтобы переживание перезапуска проверялось тестом. */
+internal interface LogPersistence {
+    fun load(): String?
+    fun save(json: String, sync: Boolean)
+}
+
+private class SharedPreferencesLogPersistence(
+    private val prefs: SharedPreferences,
+) : LogPersistence {
+    override fun load(): String? = prefs.getString(KEY_EVENTS, null)
+
+    override fun save(json: String, sync: Boolean) {
+        val editor = prefs.edit().putString(KEY_EVENTS, json)
+        if (sync) editor.commit() else editor.apply()
+    }
+
+    private companion object {
+        const val KEY_EVENTS = "events_v1"
+    }
+}
 
 /** Важность события. В экспорте обозначается одной буквой: T, I, W, E. */
 enum class LogLevel(val letter: Char) {
@@ -52,8 +74,13 @@ object DebugLog {
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
     private val stampFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
+    private val lock = Any()
+
     private val _events = MutableStateFlow<List<DebugEvent>>(emptyList())
     val events = _events.asStateFlow()
+
+    @Volatile
+    private var persistence: LogPersistence? = null
 
     /** Что сейчас открыто: нужно в шапке лога, чтобы понять, о каком режиме речь. */
     @Volatile
@@ -64,15 +91,37 @@ object DebugLog {
     private var uiLanguage: String = "ru"
 
     /**
-     * Данные сессии для воспроизведения запросов вне телефона.
-     * Заполняются перед каждым обращением к серверу и попадают в экспорт:
-     * по ним запрос повторяется один в один, без переспрашивания человека.
+     * Краткие данные сессии для сопоставления запросов: без токенов и cookie.
+     * Заполняются перед обращением к серверу и попадают в экспорт.
      */
     @Volatile
     private var authDump: String = ""
 
+    /** Подключает внутреннее хранилище и восстанавливает журнал прошлого запуска. */
+    fun init(context: Context) {
+        attachPersistence(
+            SharedPreferencesLogPersistence(
+                context.getSharedPreferences("mi_unlock_log", Context.MODE_PRIVATE),
+            ),
+        )
+    }
+
+    /** Для тестов: null сбрасывает журнал и отключает сохранение. */
+    internal fun attachPersistence(storage: LogPersistence?) {
+        synchronized(lock) {
+            persistence = storage
+            val loaded = if (storage == null) {
+                authDump = ""
+                emptyList()
+            } else {
+                runCatching { LogCodec.decode(storage.load()) }.getOrDefault(emptyList())
+            }
+            _events.value = limit(loaded)
+        }
+    }
+
     fun setAuthDump(value: String) {
-        authDump = value
+        authDump = LogSanitizer.redact(value)
     }
 
     fun setMode(value: String) {
@@ -86,13 +135,16 @@ object DebugLog {
     fun add(message: String) = add(LogLevel.INFO, LogTag.APP, message)
 
     fun add(level: LogLevel, tag: LogTag, message: String) {
-        // update атомарен: пишут сетевые потоки, USB-поток и UI одновременно.
-        _events.update { current ->
-            val next = current + DebugEvent(Instant.now(), level, tag, message)
-            val trimmed = if (next.size > MAX_EVENTS) next.takeLast(MAX_EVENTS) else next
-            dropBySize(trimmed)
+        val clean = LogSanitizer.redact(message)
+        val event = DebugEvent(Instant.now(), level, tag, clean)
+        synchronized(lock) {
+            val next = limit(_events.value + event)
+            _events.value = next
+            // apply() не блокирует поток, а падение и уход в фон дожимают запись
+            // через flush() / recordCrash().
+            persist(next, sync = false)
         }
-        val line = "[${tag.label}] $message"
+        val line = "[${tag.label}] $clean"
         when (level) {
             LogLevel.ERROR -> Log.e(TAG, line)
             LogLevel.WARN -> Log.w(TAG, line)
@@ -106,8 +158,49 @@ object DebugLog {
     fun error(tag: LogTag, message: String) = add(LogLevel.ERROR, tag, message)
 
     fun clear() {
-        _events.value = emptyList()
+        synchronized(lock) {
+            _events.value = emptyList()
+            persist(emptyList(), sync = true)
+        }
         Log.i(TAG, "Журнал очищен")
+    }
+
+    /** Дожимает отложенную запись, например когда приложение уходит в фон. */
+    fun flush() {
+        synchronized(lock) {
+            persist(_events.value, sync = true)
+        }
+    }
+
+    /**
+     * Записывает падение в журнал и сразу сохраняет его на диск: процесс может
+     * завершиться раньше, чем отработает обычная асинхронная запись.
+     */
+    fun recordCrash(thread: Thread, error: Throwable) {
+        val stack = LogSanitizer.redact(error.stackTraceToString())
+        val message = buildString {
+            appendLine("прошлый запуск завершился падением: ${thread.name}")
+            appendLine("--- crash ---")
+            append(stack)
+        }.trimEnd()
+        val event = DebugEvent(Instant.now(), LogLevel.ERROR, LogTag.APP, message)
+        synchronized(lock) {
+            val next = limit(_events.value + event)
+            _events.value = next
+            persist(next, sync = true)
+        }
+        runCatching { Log.e(TAG, message) }
+    }
+
+    private fun persist(events: List<DebugEvent>, sync: Boolean) {
+        val storage = persistence ?: return
+        runCatching { storage.save(LogCodec.encode(events), sync) }
+    }
+
+    /** Держит журнал в тех же пределах, что и в памяти. */
+    private fun limit(events: List<DebugEvent>): List<DebugEvent> {
+        val capped = if (events.size > MAX_EVENTS) events.takeLast(MAX_EVENTS) else events
+        return dropBySize(capped).toList()
     }
 
     /**
@@ -142,15 +235,17 @@ object DebugLog {
     ): String = buildString {
         appendLine("=== MiUnlockApp log ===")
         header.forEach { (key, value) -> appendLine("$key: $value") }
-        if (authDump.isNotBlank()) {
+        val cleanAuthDump = LogSanitizer.redact(authDump)
+        if (cleanAuthDump.isNotBlank()) {
             appendLine("--- auth dump ---")
-            appendLine(authDump)
+            appendLine(cleanAuthDump)
             appendLine("--- end auth dump ---")
         }
         appendLine("--- events ---")
         events.forEach { event ->
             val time = event.time.atZone(zone).format(timeFormat)
-            appendLine("$time ${event.level.letter} ${event.tag.label.padEnd(4)} ${event.message}")
+            val message = LogSanitizer.redact(event.message)
+            appendLine("$time ${event.level.letter} ${event.tag.label.padEnd(4)} $message")
         }
     }
 

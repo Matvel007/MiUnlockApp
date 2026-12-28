@@ -15,6 +15,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.miunlock.app.ui.LocalLanguage
 import com.miunlock.app.ui.theme.MiUnlockTheme
 import com.miunlock.app.ui.RootScreen
+import com.miunlock.app.data.DebugLog
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +40,13 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideStatusBars()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Дожимаем отложенную запись журнала: приложение могут закрыть сразу
+        // после ухода в фон, и последние события должны остаться в консоли.
+        DebugLog.flush()
     }
 
     private fun hideStatusBars() {

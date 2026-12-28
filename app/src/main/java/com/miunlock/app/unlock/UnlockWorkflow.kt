@@ -74,7 +74,7 @@ class FastbootCommands(private val usb: FastbootUsb) {
                 DebugLog.trace(LogTag.FASTBOOT, "токен получен через oem get_token")
                 return Result.success(fromOem)
             }
-            DebugLog.trace(LogTag.FASTBOOT, "oem get_token не дал токен: ${oem.status} ${oem.payload}")
+            DebugLog.trace(LogTag.FASTBOOT, "oem get_token не дал токен: ${oem.status}")
         }
 
         val getvar = usb.execute("getvar:token").getOrNull()
@@ -84,7 +84,7 @@ class FastbootCommands(private val usb: FastbootUsb) {
                 DebugLog.trace(LogTag.FASTBOOT, "токен получен через getvar:token, ${fromGetvar.length} символов")
                 return Result.success(fromGetvar)
             }
-            DebugLog.warn(LogTag.FASTBOOT, "getvar:token не дал токен: ${getvar.status} ${getvar.payload}")
+            DebugLog.warn(LogTag.FASTBOOT, "getvar:token не дал токен: ${getvar.status}")
         }
         return Result.failure(IllegalStateException("устройство не отдало токен"))
     }

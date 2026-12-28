@@ -38,7 +38,7 @@ object AuthDump {
         appendLine("unlock.cookies=${namedCookies(session)}")
         if (saved != null) {
             appendLine("device.product=${saved.product}")
-            appendLine("device.token=${saved.token}")
+            appendLine("device.token=${masked(saved.token)}")
             appendLine("device.uid=${saved.uid}")
         }
         appendLine("unlock.proxy=${proxy.describe()}")

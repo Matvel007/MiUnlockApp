@@ -40,6 +40,7 @@ class AuthDumpTest {
         assertFalse("serviceToken утёк", dump.contains("SECRET_SERVICE_TOKEN"))
         assertFalse("ssecurity утёк", dump.contains("SECRET_SSECURITY"))
         assertFalse("passToken утёк", dump.contains("SECRET_PASS_TOKEN"))
+        assertFalse("токен устройства утёк", dump.contains("DEVICE_TOKEN_OK"))
     }
 
     @Test
@@ -59,11 +60,11 @@ class AuthDumpTest {
     }
 
     @Test
-    fun `токен устройства остаётся`() {
-        // Это не секрет аккаунта: без него статус не спросить, а по логу
-        // видно, что токен прочитан.
+    fun `токен устройства скрыт, но видно что он есть`() {
+        // Значение не выводим: журнал копируют и пересылают в отчётах.
         val dump = AuthDump.forUnlock(session, SavedDeviceToken("testdevice", "DEVICE_TOKEN_OK", "1000000001"), ProxySettings())
-        assertTrue(dump.contains("device.token=DEVICE_TOKEN_OK"))
+        assertFalse(dump.contains("DEVICE_TOKEN_OK"))
+        assertTrue(dump.contains("device.token=15 симв."))
         assertTrue(dump.contains("device.product=testdevice"))
     }
 
