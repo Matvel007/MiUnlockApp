@@ -177,7 +177,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } else {
-                DebugLog.add("токена телефона нет — остаток ожидания не спрашиваю")
                 null
             }
             snackbar.value = when {
